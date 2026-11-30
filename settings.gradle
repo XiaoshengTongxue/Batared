@@ -1,0 +1,3 @@
+rootProject.name = 'Batared'
+
+include 'app'

@@ -1,0 +1,76 @@
+import java.util.Properties
+
+plugins {
+    id 'com.android.application'
+}
+
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
+android {
+    namespace 'com.codex.xhsweb'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.codex.xhsweb'
+        minSdk 24
+        targetSdk 34
+        versionCode 211
+        versionName '2.0.10'
+        vectorDrawables.useSupportLibrary = true
+    }
+
+    flavorDimensions 'edition'
+    productFlavors {
+        standard {
+            dimension 'edition'
+        }
+        coexist {
+            dimension 'edition'
+            applicationId 'com.batared'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            batared {
+                storeFile rootProject.file(keystoreProperties['keystore.file'])
+                storePassword keystoreProperties['keystore.password']
+                keyAlias keystoreProperties['keystore.alias']
+                keyPassword keystoreProperties['keystore.key.password']
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes.release.signingConfig =
+            keystorePropertiesFile.exists() ? signingConfigs.batared : signingConfigs.debug
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lintOptions {
+        abortOnError false
+    }
+
+    buildFeatures {
+        buildConfig = false
+    }
+}
+
+dependencies {
+}
