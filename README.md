@@ -20,7 +20,7 @@
 环境要求：JDK 17、Android SDK Platform 34、Gradle 8.11.1（wrapper 已内置，无需单独安装）。
 
 ```bash
-git clone https://github.com/<your-name>/Batared.git
+git clone https://github.com/XiaoshengTongxue/Batared.git
 cd Batared
 
 # 调试包
