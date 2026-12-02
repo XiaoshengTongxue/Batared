@@ -18,3 +18,4 @@ keystore.properties
 # 系统
 .DS_Store
 Thumbs.db
+*.apk
