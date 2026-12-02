@@ -1,4 +1,4 @@
-            package com.codex.xhsweb;
+            package com.batared;
 
             import android.content.Context;
             import android.graphics.Color;
@@ -80,6 +80,13 @@
                 /* 深色模式下的主色需要提亮，否则压在深背景上看不清 */
                 public static int primaryForDark(int primary) {
                     return blend(primary, Color.WHITE, 0.22f);
+                }
+
+                /* 2.0.17：深色页面上悬浮球的底色。
+                   直接用提亮 22% 的主色会变成一块高亮色斑，压在深色页面上很突兀；
+                   这里把主色向深灰收敛，保留色相但压低亮度，靠描边和浅色图标保证辨识度。 */
+                public static int surfaceForDark(int primary) {
+                    return blend(primary, Color.rgb(34, 37, 43), 0.46f);
                 }
 
                 /* 卡片描边：浅色主题用 26% 主色，深色主题用 36% 提亮主色 */

@@ -1,4 +1,4 @@
-            package com.codex.xhsweb;
+            package com.batared;
 
             import android.content.Context;
             import android.content.SharedPreferences;
@@ -29,6 +29,14 @@
                 public static final String KEY_SETTINGS_BALL_ENABLED = "settings_ball_enabled_v1";
                 /* 2.0.9：点悬浮球 / 下载成功失败时的触感反馈，默认开 */
                 public static final String KEY_HAPTIC_FEEDBACK = "haptic_feedback_v1";
+                /* 2.0.17：消息页通知悬浮球独立开关，不再跟随其它悬浮球 */
+                public static final String KEY_NOTIFICATION_BALL_ENABLED = "notification_ball_enabled_v1";
+                /* 2.0.17：原生主题——不注入自绘壳 UI、不做主题色修饰，直接用官方网页外观 */
+                public static final String KEY_NATIVE_THEME = "native_theme_v1";
+                /* 2.1.7：长按设置球打开什么。默认笔记工具，也可改成多账号 */
+                public static final String KEY_BALL_LONG_PRESS = "settings_ball_long_press_v1";
+                public static final int BALL_LONG_ACCOUNTS = 0;
+                public static final int BALL_LONG_TOOLKIT = 1;
                 public static final String PREFS_NAME = "batared_prefs";
 
 /* 15 */        private AppSettings() {
@@ -56,6 +64,52 @@
 
 /* 2.0.9 */     public static void setHapticFeedbackEnabled(Context context, boolean z) {
                     preferences(context).edit().putBoolean(KEY_HAPTIC_FEEDBACK, z).apply();
+                }
+
+                /* 2.0.17：通知悬浮球独立开关，默认显示；与下载球 / 设置球互不影响 */
+                public static boolean isNotificationBallEnabled(Context context) {
+                    return preferences(context).getBoolean(KEY_NOTIFICATION_BALL_ENABLED, true);
+                }
+
+                public static void setNotificationBallEnabled(Context context, boolean z) {
+                    preferences(context).edit().putBoolean(KEY_NOTIFICATION_BALL_ENABLED, z).apply();
+                }
+
+                /* 2.0.17：原生主题，默认关闭（关闭=保留现有的自绘壳 UI 与主题色） */
+                public static boolean isNativeThemeEnabled(Context context) {
+                    return preferences(context).getBoolean(KEY_NATIVE_THEME, false);
+                }
+
+                public static void setNativeThemeEnabled(Context context, boolean z) {
+                    preferences(context).edit().putBoolean(KEY_NATIVE_THEME, z).apply();
+                }
+
+                /* 系统当前是不是深色 */
+                public static boolean isSystemNight(Context context) {
+                    if (context == null) {
+                        return false;
+                    }
+                    return (context.getResources().getConfiguration().uiMode
+                            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+                }
+
+                /* 2.1.8：深浅色没有手动选项，主界面跟网页主题走（网页 onThemeChanged 驱动）。
+                   这里保留系统深浅色作为「主界面还没起来」时的兜底值。 */
+                public static boolean isNightMode(Context context) {
+                    return isSystemNight(context);
+                }
+
+                public static int getBallLongPressAction(Context context) {
+                    int action = preferences(context).getInt(KEY_BALL_LONG_PRESS, BALL_LONG_TOOLKIT);
+                    return (action != BALL_LONG_ACCOUNTS && action != BALL_LONG_TOOLKIT)
+                            ? BALL_LONG_TOOLKIT : action;
+                }
+
+                public static void setBallLongPressAction(Context context, int action) {
+                    preferences(context).edit().putInt(KEY_BALL_LONG_PRESS,
+                            (action == BALL_LONG_ACCOUNTS || action == BALL_LONG_TOOLKIT)
+                                    ? action : BALL_LONG_TOOLKIT).apply();
                 }
 
 /* 39 */        public static boolean isSettingsBallEnabled(Context context) {
@@ -231,6 +285,135 @@
                         }
                     }
                     return false;
+                }
+
+
+                /* ===== 2.1.0 增强功能 ===== */
+                /* 纯净阅读：剥离评论、推荐、底栏，只留正文与图片 */
+                public static final String KEY_CLEAN_READING = "clean_reading_v1";
+                /* 内容过滤 */
+                public static final String KEY_FILTER_KEYWORDS = "filter_keywords_v1";
+                public static final String KEY_FILTER_AUTHORS = "filter_authors_v1";
+                public static final String KEY_FILTER_ADS = "filter_ads_v1";
+                /* 界面 */
+                public static final String KEY_HIDE_WEB_HEADER = "hide_web_header_v1";
+                /* 评论区增强 */
+
+                public static boolean isCleanReadingEnabled(Context context) {
+                    return preferences(context).getBoolean(KEY_CLEAN_READING, false);
+                }
+
+                public static void setCleanReadingEnabled(Context context, boolean z) {
+                    preferences(context).edit().putBoolean(KEY_CLEAN_READING, z).apply();
+                }
+
+                public static String getFilterKeywords(Context context) {
+                    String value = preferences(context).getString(KEY_FILTER_KEYWORDS, "");
+                    return value == null ? "" : value;
+                }
+
+                public static void setFilterKeywords(Context context, String value) {
+                    preferences(context).edit().putString(KEY_FILTER_KEYWORDS, value == null ? "" : value).apply();
+                }
+
+                public static String getFilterAuthors(Context context) {
+                    String value = preferences(context).getString(KEY_FILTER_AUTHORS, "");
+                    return value == null ? "" : value;
+                }
+
+                public static void setFilterAuthors(Context context, String value) {
+                    preferences(context).edit().putString(KEY_FILTER_AUTHORS, value == null ? "" : value).apply();
+                }
+
+                public static boolean isFilterAdsEnabled(Context context) {
+                    return preferences(context).getBoolean(KEY_FILTER_ADS, true);
+                }
+
+                public static void setFilterAdsEnabled(Context context, boolean z) {
+                    preferences(context).edit().putBoolean(KEY_FILTER_ADS, z).apply();
+                }
+
+                public static boolean isHideWebHeader(Context context) {
+                    return preferences(context).getBoolean(KEY_HIDE_WEB_HEADER, false);
+                }
+
+                public static void setHideWebHeader(Context context, boolean z) {
+                    preferences(context).edit().putBoolean(KEY_HIDE_WEB_HEADER, z).apply();
+                }
+
+                /* ===== 2.1.4 护眼模式 =====
+                   直接盖在窗口内容层上的一层半透明色膜，不改网页样式、不动系统亮度，
+                   所以首页 / 笔记 / 设置页看起来是同一个色调。 */
+                public static final String KEY_EYE_CARE_ENABLED = "eye_care_enabled_v1";
+                public static final String KEY_EYE_CARE_COLOR = "eye_care_color_v1";
+                public static final String KEY_EYE_CARE_STRENGTH = "eye_care_strength_v1";
+                /* 默认暖米黄，跟纸质书内页接近 */
+                public static final int EYE_CARE_DEFAULT_COLOR = 0xFFF3DCB2;
+                public static final int EYE_CARE_DEFAULT_STRENGTH = 18;
+
+                public static boolean isEyeCareEnabled(Context context) {
+                    return preferences(context).getBoolean(KEY_EYE_CARE_ENABLED, false);
+                }
+
+                public static void setEyeCareEnabled(Context context, boolean z) {
+                    preferences(context).edit().putBoolean(KEY_EYE_CARE_ENABLED, z).apply();
+                }
+
+                public static int getEyeCareColor(Context context) {
+                    int value = preferences(context).getInt(KEY_EYE_CARE_COLOR, EYE_CARE_DEFAULT_COLOR);
+                    /* 只保留 RGB，透明度统一由强度决定，避免存了半透明色之后越叠越淡 */
+                    return 0xFF000000 | (value & 0x00FFFFFF);
+                }
+
+                public static void setEyeCareColor(Context context, int color) {
+                    preferences(context).edit()
+                            .putInt(KEY_EYE_CARE_COLOR, 0xFF000000 | (color & 0x00FFFFFF))
+                            .apply();
+                }
+
+                public static int getEyeCareStrength(Context context) {
+                    return clamp(preferences(context).getInt(KEY_EYE_CARE_STRENGTH,
+                            EYE_CARE_DEFAULT_STRENGTH), 5, 60);
+                }
+
+                public static void setEyeCareStrength(Context context, int percent) {
+                    preferences(context).edit()
+                            .putInt(KEY_EYE_CARE_STRENGTH, clamp(percent, 5, 60))
+                            .apply();
+                }
+
+                public static String eyeCareStrengthName(Context context) {
+                    return getEyeCareStrength(context) + "%";
+                }
+
+                /* 色膜最终颜色：RGB 取用户所选，A 取强度（5%~60%） */
+                public static int getEyeCareTintColor(Context context) {
+                    int base = getEyeCareColor(context);
+                    int alpha = Math.round(255f * getEyeCareStrength(context) / 100f);
+                    return (base & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
+                }
+
+                /* 护眼色名：预设色给中文名，自定义色显示十六进制 */
+                public static String eyeCareColorName(Context context) {
+                    int color = getEyeCareColor(context) & 0x00FFFFFF;
+                    int[] presets = EYE_CARE_PRESETS;
+                    String[] names = EYE_CARE_PRESET_NAMES;
+                    for (int i = 0; i < presets.length; i++) {
+                        if ((presets[i] & 0x00FFFFFF) == color) {
+                            return names[i];
+                        }
+                    }
+                    return String.format("#%06X", color);
+                }
+
+                /* 预设护眼色：暖米黄 / 豆沙绿 / 淡青 / 玫瑰 / 浅灰 / 茶褐 */
+                public static final int[] EYE_CARE_PRESETS = {
+                        0xFFF3DCB2, 0xFFC9E4CB, 0xFFCFE3F0, 0xFFF2DCDC, 0xFFE6E6E6, 0xFFE3D3C3};
+                public static final String[] EYE_CARE_PRESET_NAMES = {
+                        "暖米黄", "豆沙绿", "淡青", "浅玫瑰", "中性灰", "茶褐"};
+
+                private static int clamp(int value, int min, int max) {
+                    return value < min ? min : (value > max ? max : value);
                 }
 
 /* 70 */        private static SharedPreferences preferences(Context context) {

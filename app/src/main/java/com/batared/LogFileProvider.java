@@ -1,4 +1,4 @@
-            package com.codex.xhsweb;
+            package com.batared;
 
             import android.content.ContentProvider;
             import android.content.ContentValues;

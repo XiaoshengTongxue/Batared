@@ -1,4 +1,4 @@
-            package com.codex.xhsweb;
+            package com.batared;
 
             import android.net.Uri;
             import java.io.File;

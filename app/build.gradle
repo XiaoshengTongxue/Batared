@@ -11,15 +11,15 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace 'com.codex.xhsweb'
+    namespace 'com.batared'
     compileSdk 34
 
     defaultConfig {
-        applicationId 'com.codex.xhsweb'
+        applicationId 'com.batared'
         minSdk 24
         targetSdk 34
-        versionCode 211
-        versionName '2.0.10'
+        versionCode 231
+        versionName '2.1.9'
         vectorDrawables.useSupportLibrary = true
     }
 
@@ -30,7 +30,7 @@ android {
         }
         coexist {
             dimension 'edition'
-            applicationId 'com.batared'
+            applicationId 'com.batared.coexist'
         }
     }
 

@@ -1,4 +1,4 @@
-            package com.codex.xhsweb;
+            package com.batared;
 
             import android.app.Activity;
             import android.app.AlertDialog;
@@ -127,6 +127,8 @@
                 private View bottomDivider;
                 private Uri cameraOutputUri;
                 private WebChromeClient chromeClient;
+                /* 2.1.1：上一次推给网页的增强配置，用来判断设置页回来要不要重新注入 */
+                private String appliedBoostSignature;
                 private FrameLayout contentHost;
                 private volatile String currentMainUrl;
                 private volatile String currentVideoName;
@@ -139,6 +141,9 @@
                 private TextView errorTitleView;
                 private ValueCallback<Uri[]> filePathCallback;
                 private boolean floatingBallEnabled;
+                /* 2.0.17：通知悬浮球独立开关；原生主题（关闭自绘壳 UI 与主题色修饰） */
+                private boolean notificationBallEnabled = true;
+                private boolean nativeTheme;
                 private boolean fullPageImmersiveActive;
                 private boolean immersiveBrowsingEnabled;
                 private int immersiveMediaPollAttempts;
@@ -181,6 +186,8 @@
                 private int appliedBrandColor = -1;
                 /* 2.0.2：记住已生效的顶部 logo 模式，回前台时比对，改了立刻重注入 */
                 private int appliedLogoMode = -1;
+                /* 2.0.17：记住已生效的原生主题状态，设置页切回来立即重注入 */
+                private boolean appliedNativeTheme;
                 private TextView loadingBrandText;
                 private ProgressBar loadingProgressBar;
                 private Button errorRetryButton;
@@ -225,7 +232,7 @@
                 private final java.util.ArrayList<TabFrame> tabFrames = new java.util.ArrayList<>();
                 private long lastTabBackBlockedAt;
                 private final List<TabButton> tabButtons = new ArrayList();
-                private final Runnable initialLoadingTimeout = new Runnable() { // from class: com.codex.xhsweb.MainActivity.1
+                private final Runnable initialLoadingTimeout = new Runnable() { // from class: com.batared.MainActivity.1
                     @Override // java.lang.Runnable
 /* 188 */           public void run() {
 /* 88 */                MainActivity.this.initialLoad = false;
@@ -234,7 +241,10 @@
                         }
                     }
                 };
-                private final Runnable noteInAnimationRunnable = new Runnable() { // from class: com.codex.xhsweb.MainActivity.20
+                /* 2.0.16：当前实际生效的账号（设置页切号后 onResume 比对执行切换） */
+                private String appliedAccountId;
+                private boolean accountSwitching;
+                private final Runnable noteInAnimationRunnable = new Runnable() { // from class: com.batared.MainActivity.20
                     @Override // java.lang.Runnable
 /* 1691 */          public void run() {
 /* 88 */                MainActivity.this.startNoteInAnimation();
@@ -282,6 +292,7 @@
 /* 197 */       protected void onCreate(Bundle bundle) {
 /* 198 */           super.onCreate(bundle);
 /* 199 */           AppLog.init(getApplicationContext());
+                    liveInstance = new java.lang.ref.WeakReference<>(this);
 /* 200 */           AppLog.i("App", "MainActivity onCreate");
                     /* 2.0.7：<=2.0.6 的「不再提示」是全局布尔，升级后仍会静音所有版本。
                        第一次启动时清掉它，改为按版本跳过；真要永久关闭去设置页长按。 */
@@ -290,11 +301,14 @@
                     }
                     preloadAssetsAsync();
 /* 201 */           loadFloatingBallSettings();
+                    /* 2.0.16：多账号初始化——首个账号沿用当前 Cookie，老用户升级后还是自己的登录态 */
+                    initAccounts();
 /* 203 */           configureWindow();
 /* 204 */           buildUi();
-                    applyTheme((getResources().getConfiguration().uiMode
-                            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                            == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+                    /* 2.1.8：沿用 2.0.1 之前的做法——先按系统深浅色打个底，
+                       网页 onThemeChanged 回调随后把它改成网页正在用的深浅色。
+                       设置页 / 下载页 / 升级弹窗都读当前主界面的 darkMode，跟着网页一起变。 */
+                    applyTheme(AppSettings.isNightMode(this));
 /* 205 */           configureWebView();
                     this.appliedBrandColor = this.brandColor;
                     this.appliedLogoMode = AppSettings.getTopLogoMode(this);
@@ -343,9 +357,12 @@
 
 /* 215 */       private void loadFloatingBallSettings() {
 /* 216 */           this.floatingBallEnabled = AppSettings.isFloatingBallEnabled(this);
-/* 217 */           this.floatingBallDraggable = AppSettings.isFloatingBallDraggable(this);
+                    /* 2.0.17：三个悬浮球一律可拖动、点击一律有反馈，设置里不再暴露这两项 */
+                    this.floatingBallDraggable = true;
 /* 218 */           this.settingsBallEnabled = AppSettings.isSettingsBallEnabled(this);
-/* 219 */           this.settingsBallDraggable = AppSettings.isSettingsBallDraggable(this);
+/* 219 */           this.settingsBallDraggable = true;
+                    this.notificationBallEnabled = AppSettings.isNotificationBallEnabled(this);
+                    this.nativeTheme = AppSettings.isNativeThemeEnabled(this);
 /* 221 */           this.immersiveBrowsingEnabled = AppSettings.isImmersiveBrowsingEnabled(this);
                     this.hideBottomBarOnScroll = AppSettings.isHideBottomBarOnScroll(this);
                     this.brandColor = ThemeColor.getPrimary(this);
@@ -384,20 +401,83 @@
 /* 253 */           if (this.settingsBallButton == null) {
 /* 254 */               return;
                     }
-                    /* 2.0.5：设置悬浮球跟随主题色，和下载 / 通知球保持一致。
-                       深色模式用提亮后的主色，否则压在深底上会发闷。 */
+                    applyBallTheme(this.settingsBallButton);
+                }
+
+                /* 2.0.17：下载 / 设置 / 通知三个悬浮球共用一套配色，避免深色下三个球三种亮度。
+                   浅色模式=主题色实心；深色模式=主色收敛后的暗色 + 极淡描边 + 近白图标。 */
+                private void applyBallTheme(ImageView ball) {
+                    if (ball == null) {
+                        return;
+                    }
                     int ballColor = this.darkMode
-                            ? ThemeColor.primaryForDark(this.brandColor) : this.brandColor;
-/* 256 */           GradientDrawable gradientDrawable = new GradientDrawable();
-                    gradientDrawable.setShape(GradientDrawable.OVAL);
-/* 257 */           gradientDrawable.setColor(ballColor);
-                    /* 一道内描边：浅色主题下压住页面底图，深色主题下不至于糊成一团 */
-                    gradientDrawable.setStroke(dp(BLOB_READY),
-                            ThemeColor.withAlpha(ThemeColor.onPrimary(ballColor),
-                                    this.darkMode ? 72 : 46));
-/* 264 */           this.settingsBallButton.setBackground(gradientDrawable);
-/* 265 */           this.settingsBallButton.setImageTintList(
-                            ColorStateList.valueOf(ThemeColor.onPrimary(ballColor)));
+                            ? ThemeColor.surfaceForDark(this.brandColor) : this.brandColor;
+                    int iconColor = this.darkMode
+                            ? Color.rgb(242, 243, 245) : ThemeColor.onPrimary(ballColor);
+                    GradientDrawable shape = new GradientDrawable();
+                    shape.setShape(GradientDrawable.OVAL);
+                    shape.setColor(ballColor);
+                    shape.setStroke(dp(BLOB_READY), this.darkMode
+                            ? Color.argb(40, 255, 255, 255)
+                            : ThemeColor.withAlpha(ThemeColor.onPrimary(ballColor), 46));
+                    ball.setBackground(shape);
+                    ball.setImageTintList(ColorStateList.valueOf(iconColor));
+                }
+
+                /* 2.0.16：多账号初始化。列表为空时建「账号 1」，其快照在 onPause / 切号前补齐。 */
+                private void initAccounts() {
+                    java.util.List<AccountStore.Account> accounts = AccountStore.load(this);
+                    if (accounts.isEmpty()) {
+                        AccountStore.Account first = AccountStore.add(this, accounts, "账号 1");
+                        AccountStore.setCurrentId(this, first.id);
+                        AccountStore.setAppliedId(this, first.id);
+                    }
+                    String cur = AccountStore.getCurrentId(this);
+                    if (cur == null || cur.isEmpty()) {
+                        cur = accounts.get(0).id;
+                        AccountStore.setCurrentId(this, cur);
+                    }
+                    /* 以「真正注入过」的账号为准：若上次切号被中断，applied 仍是旧值，
+                       onResume 会发现 current != applied 并补一次切换 */
+                    String applied = AccountStore.getAppliedId(this);
+                    this.appliedAccountId = (applied == null || applied.isEmpty()) ? cur : applied;
+                    AppLog.i("Account", "init current=" + cur + " applied=" + this.appliedAccountId
+                            + " total=" + accounts.size());
+                }
+
+                /* 2.0.16：切换账号——停加载、清空 Cookie/WebStorage、注入目标快照后重载首页。 */
+                private void switchAccountNow(final String accountId) {
+                    if (this.accountSwitching) {
+                        return;
+                    }
+                    this.accountSwitching = true;
+                    AppLog.i("Account", "switch -> " + accountId);
+                    if (this.webView != null) {
+                        this.webView.stopLoading();
+                    }
+                    AccountStore.apply(this, AccountStore.load(this), accountId, new Runnable() {
+                        @Override // java.lang.Runnable
+                        public void run() {
+                            /* 注入完成才认账；中途被杀进程时 applied 仍是旧值，下次启动会重新切 */
+                            MainActivity.this.accountSwitching = false;
+                            MainActivity.this.appliedAccountId = accountId;
+                            AccountStore.setAppliedId(MainActivity.this, accountId);
+                            if (MainActivity.this.webView == null || MainActivity.this.isFinishing()) {
+                                return;
+                            }
+                            MainActivity.this.webView.clearHistory();
+                            MainActivity.this.tabFrames.clear();
+                            MainActivity.this.lastTabBackBlockedAt = 0L;
+                            MainActivity.this.initialLoad = true;
+                            MainActivity.this.mainFrameError = false;
+                            MainActivity.this.errorOverlay.setVisibility(8);
+                            MainActivity.this.loadingOverlay.removeCallbacks(MainActivity.this.initialLoadingTimeout);
+                            MainActivity.this.loadingOverlay.setVisibility(MainActivity.BLOB_PREPARING);
+                            MainActivity.this.loadingOverlay.postDelayed(MainActivity.this.initialLoadingTimeout, 20000L);
+                            MainActivity.this.topProgress.setVisibility(MainActivity.BLOB_PREPARING);
+                            MainActivity.this.webView.loadUrl("https://www.xiaohongshu.com/explore");
+                        }
+                    });
                 }
 
                 /* JADX INFO: Access modifiers changed from: private */
@@ -485,23 +565,20 @@
                     prefs.edit().putString(PREF_LAST_CLIPBOARD_LINK, link).apply();
                     final String target = link;
                     AppLog.i("Clipboard", "detected note link=" + AppLog.safeUrl(target));
-                    new AlertDialog.Builder(this)
-                            .setTitle("发现小红书笔记")
-                            .setMessage("检测到剪贴板中的小红书笔记链接，是否进入该笔记？")
-                            .setPositiveButton("进入笔记", new DialogInterface.OnClickListener() {
-                                @Override // android.content.DialogInterface.OnClickListener
-                                public void onClick(DialogInterface dialog, int which) {
+                    /* 2.0.18：系统 AlertDialog 换成应用内卡片，带封面首图与笔记标题 */
+                    NoteLinkPreview.show(this, this.darkMode, this.brandColor, target,
+                            new NoteLinkPreview.OnOpenListener() {
+                                @Override // com.batared.NoteLinkPreview.OnOpenListener
+                                public void onOpen(String url) {
                                     if (webView == null) {
                                         return;
                                     }
                                     AppLog.i("Clipboard", "open note link="
-                                            + AppLog.safeUrl(target));
+                                            + AppLog.safeUrl(url));
                                     setSelectedTab(Tab.HOME);
-                                    webView.loadUrl(target);
+                                    webView.loadUrl(url);
                                 }
-                            })
-                            .setNegativeButton("取消", null)
-                            .show();
+                            });
                 }
 
                 /**
@@ -675,7 +752,7 @@
 /* 424 */               return;
                     }
 /* 430 */           AlertDialog alertDialogCreate = new AlertDialog.Builder(this).setTitle("使用提示").setMessage("长按底栏的「主页」，即可进入设置页面。").setPositiveButton("知道了", (DialogInterface.OnClickListener) null).create();
-/* 431 */           alertDialogCreate.setOnDismissListener(new DialogInterface.OnDismissListener() { // from class: com.codex.xhsweb.MainActivity.3
+/* 431 */           alertDialogCreate.setOnDismissListener(new DialogInterface.OnDismissListener() { // from class: com.batared.MainActivity.3
                         @Override // android.content.DialogInterface.OnDismissListener
 /* 433 */               public void onDismiss(DialogInterface dialogInterface) {
 /* 434 */                   sharedPreferences.edit().putBoolean(MainActivity.PREF_SETTINGS_HINT_SHOWN, true).apply();
@@ -705,7 +782,7 @@
                     }
                 }
 
-                /* JADX WARN: Type inference failed for: r7v26, types: [com.codex.xhsweb.MainActivity$9] */
+                /* JADX WARN: Type inference failed for: r7v26, types: [com.batared.MainActivity$9] */
 /* 461 */       private void showAgreementDialog() {
                     int i;
                     cancelAgreementCountdown();
@@ -717,7 +794,7 @@
 /* 468 */           dialog.requestWindowFeature(BLOB_READY);
 /* 469 */           dialog.setCancelable(true);
 /* 470 */           dialog.setCanceledOnTouchOutside(false);
-/* 462 */           dialog.setOnCancelListener(new DialogInterface.OnCancelListener() { // from class: com.codex.xhsweb.MainActivity.4
+/* 462 */           dialog.setOnCancelListener(new DialogInterface.OnCancelListener() { // from class: com.batared.MainActivity.4
                         @Override // android.content.DialogInterface.OnCancelListener
 /* 473 */               public void onCancel(DialogInterface dialogInterface) {
 /* 88 */                    MainActivity.this.cancelAgreementCountdown();
@@ -776,7 +853,7 @@
 /* 544 */           LinearLayout.LayoutParams layoutParams3 = new LinearLayout.LayoutParams(-1, -2);
 /* 462 */           layoutParams3.topMargin = dp(10);
 /* 462 */           textView4.setPadding(BLOB_PREPARING, dp(6), BLOB_PREPARING, dp(6));
-/* 462 */           textView4.setOnClickListener(new View.OnClickListener() { // from class: com.codex.xhsweb.MainActivity.5
+/* 462 */           textView4.setOnClickListener(new View.OnClickListener() { // from class: com.batared.MainActivity.5
                         @Override // android.view.View.OnClickListener
 /* 551 */               public void onClick(View view) {
 /* 552 */                   EulaDialog.show(MainActivity.this, -1, MainActivity.this.brandColor, Color.rgb(55, 55, 55));
@@ -827,13 +904,13 @@
 /* 617 */           LinearLayout.LayoutParams layoutParams5 = new LinearLayout.LayoutParams(-1, -2);
 /* 462 */           layoutParams5.topMargin = dp(12);
 /* 621 */           linearLayout.addView(textView6, layoutParams5);
-/* 462 */           checkBox.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { // from class: com.codex.xhsweb.MainActivity.6
+/* 462 */           checkBox.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { // from class: com.batared.MainActivity.6
                         @Override // android.widget.CompoundButton.OnCheckedChangeListener
 /* 625 */               public void onCheckedChanged(CompoundButton compoundButton, boolean z) {
 /* 88 */                    MainActivity.this.updateAgreementButtonState();
                         }
                     });
-/* 462 */           button.setOnClickListener(new View.OnClickListener() { // from class: com.codex.xhsweb.MainActivity.7
+/* 462 */           button.setOnClickListener(new View.OnClickListener() { // from class: com.batared.MainActivity.7
                         @Override // android.view.View.OnClickListener
 /* 632 */               public void onClick(View view) {
 /* 633 */                   if (!checkBox.isChecked()) {
@@ -852,7 +929,7 @@
 /* 88 */                    MainActivity.this.openFirstLaunchSettingsIfNeeded();
                         }
                     });
-/* 462 */           button2.setOnClickListener(new View.OnClickListener() { // from class: com.codex.xhsweb.MainActivity.8
+/* 462 */           button2.setOnClickListener(new View.OnClickListener() { // from class: com.batared.MainActivity.8
                         @Override // android.view.View.OnClickListener
 /* 656 */               public void onClick(View view) {
 /* 88 */                    MainActivity.this.cancelAgreementCountdown();
@@ -879,7 +956,7 @@
 /* 682 */               window.setStatusBarColor(-1);
 /* 683 */               window.setNavigationBarColor(-1);
                     }
-/* 462 */           this.agreementCountdown = new CountDownTimer(5000L, 1000L) { // from class: com.codex.xhsweb.MainActivity.9
+/* 462 */           this.agreementCountdown = new CountDownTimer(5000L, 1000L) { // from class: com.batared.MainActivity.9
                         @Override // android.os.CountDownTimer
 /* 687 */               public void onTick(long j) {
 /* 88 */                    if (MainActivity.this.agreementButton != null) {
@@ -930,6 +1007,9 @@
                     int i;
 /* 740 */           this.darkMode = z;
 /* 741 */           applySettingsBallTheme();
+                    /* 2.0.17：下载球与通知球同步深浅色配色，别只换设置球 */
+                    applyBallTheme(this.videoDownloadButton);
+                    applyBallTheme(this.notificationBallButton);
 /* 742 */           int i2 = z ? Color.rgb(29, 32, 38) : -1;
                     int canvasColor = z ? Color.rgb(21, 23, 27) : Color.WHITE;
 /* 743 */           int i3 = z ? DARK_DIVIDER_COLOR : LIGHT_DIVIDER_COLOR;
@@ -1108,11 +1188,63 @@
                     }
                 }
 
+                /* 2.1.1：设置页里点「笔记工具」时，需要一个活着的 MainActivity + WebView 去读当前笔记。
+                   这里留一个弱引用，避免设置页自己 new 一个空壳。 */
+                private static java.lang.ref.WeakReference<MainActivity> liveInstance;
+
+                public static MainActivity peek() {
+                    return liveInstance == null ? null : liveInstance.get();
+                }
+
+                /* 2.1.8：当前生效的深浅色，供设置页 / 下载页 / 更新弹窗跟随网页主题。
+                   主界面还活着就直接用它的 darkMode（网页 onThemeChanged 驱动），
+                   拿不到时才退回系统深浅色——和 2.0.1 之前一样是网页说了算。 */
+                public static boolean currentDarkMode(Context context) {
+                    MainActivity host = peek();
+                    if (host != null && !host.isFinishing()) {
+                        return host.darkMode;
+                    }
+                    return AppSettings.isSystemNight(context);
+                }
+
+                /** 当前是不是停在某篇笔记上——工具面板要靠它读正文。 */
+                public static boolean canOpenToolkit() {
+                    MainActivity host = peek();
+                    return host != null && !host.isFinishing() && host.webView != null;
+                }
+
+                /** 设置页入口：真正把笔记工具弹出来，返回是否成功。 */
+                public static boolean openToolkitFromSettings() {
+                    final MainActivity host = peek();
+                    if (host == null || host.isFinishing() || host.webView == null) {
+                        return false;
+                    }
+                    host.runOnUiThread(new Runnable() {
+                        @Override // java.lang.Runnable
+                        public void run() {
+                            NoteToolkit.show(host, host.webView, host.darkMode, host.brandColor);
+                        }
+                    });
+                    return true;
+                }
+
                 /* JADX INFO: Access modifiers changed from: private */
 /* 898 */       public void openSettings() {
 /* 899 */           Intent intent = new Intent(this, (Class<?>) SettingsActivity.class);
 /* 900 */           intent.putExtra("extra_dark_mode", this.darkMode);
 /* 901 */           startActivity(intent);
+                }
+
+                /* 2.1.7：长按设置球选了「多账号」时，进设置页直接把账号面板弹出来 */
+                public static void openSettingsWithAccounts() {
+                    MainActivity host = peek();
+                    if (host == null || host.isFinishing()) {
+                        return;
+                    }
+                    Intent intent = new Intent(host, (Class<?>) SettingsActivity.class);
+                    intent.putExtra("extra_dark_mode", host.darkMode);
+                    intent.putExtra("extra_open_accounts", true);
+                    host.startActivity(intent);
                 }
 
                 /* JADX INFO: Access modifiers changed from: private */
@@ -1160,15 +1292,24 @@
 /* 938 */           if (this.notificationBallButton == null) {
 /* 939 */               return;
                     }
-/* 941 */           Tab tab = this.selectedTab;
-                    Tab tab2 = Tab.MESSAGES;
+                    /* 2.1.9：消息页里跳到 /notification 或从笔记详情退回 /chat 都是页内路由，
+                       底栏 tab 不会变。旧代码只在 setSelectedTab / onResume 刷通知球，
+                       于是页内跳一次再返回，球就停在「隐藏」不恢复。
+                       现在统一按 WebView 实时地址判断是否还在消息页，并在每次路由变化时调用。 */
+                    String url = this.currentMainUrl;
+                    String liveUrl = this.webView == null ? null : this.webView.getUrl();
                     int i = BLOB_PREPARING;
-/* 942 */           boolean z = tab == tab2 && isMessagePageUrl(this.currentMainUrl) && hasAcceptedAgreement() && !this.mediaViewerActive && !this.fullPageImmersiveActive;
+/* 942 */           boolean z = (isMessagePageUrl(url) || isMessagePageUrl(liveUrl))
+                            && hasAcceptedAgreement() && !this.mediaViewerActive
+                            && !this.fullPageImmersiveActive
+                            /* 2.0.17：通知球只看自己的开关，不跟随其它悬浮球 */
+                            && this.notificationBallEnabled;
 /* 946 */           ImageView imageView = this.notificationBallButton;
                     if (!z) {
                         i = 8;
                     }
                     imageView.setVisibility(i);
+                    AppLog.i("Ball", "notification -> " + z + " url=" + AppLog.safeUrl(url));
                 }
 
                 private void updateBottomBarAutoHide(boolean shouldHide) {
@@ -1279,6 +1420,10 @@
 /* 963 */               hideVideoDownloadButton();
                     }
 /* 965 */           applyImmersiveMode(str);
+                    /* 2.1.9：每次路由 / 页面变化都重算通知球。
+                       登录页 -> /chat 的首屏、/chat -> /notification、笔记详情返回消息页
+                       都走这里，不再依赖底栏 tab 变化才刷新。 */
+                    updateNotificationBallVisibility();
                 }
 
                 /* JADX INFO: Access modifiers changed from: private */
@@ -1363,7 +1508,7 @@
 /* 1066 */          if (!this.immersiveMediaPolling || this.webView == null || !this.immersiveBrowsingEnabled || !isNoteDetailUrl(this.webView.getUrl())) {
 /* 1070 */              this.immersiveMediaPolling = false;
                     } else {
-/* 1083 */              this.webView.evaluateJavascript("(function(){try{var video=document.querySelector('.note-container video,.media-container video,.note-detail video,.note-slider video');if(video){return '1';}var nodes=document.querySelectorAll('.note-slider-img,.media-container img,.note-container img');for(var i=0;i<nodes.length;i++){var img=nodes[i];var src=img.currentSrc||img.src||'';if(!src||src.indexOf('data:')===0){src=img.getAttribute('data-src')||img.getAttribute('data-original')||img.getAttribute('data-xhs-img')||'';}if(src&&src.indexOf('data:')!==0){return '1';}}return '0';}catch(e){return '0';}})();", new ValueCallback<String>() { // from class: com.codex.xhsweb.MainActivity.10
+/* 1083 */              this.webView.evaluateJavascript("(function(){try{var video=document.querySelector('.note-container video,.media-container video,.note-detail video,.note-slider video');if(video){return '1';}var nodes=document.querySelectorAll('.note-slider-img,.media-container img,.note-container img');for(var i=0;i<nodes.length;i++){var img=nodes[i];var src=img.currentSrc||img.src||'';if(!src||src.indexOf('data:')===0){src=img.getAttribute('data-src')||img.getAttribute('data-original')||img.getAttribute('data-xhs-img')||'';}if(src&&src.indexOf('data:')!==0){return '1';}}return '0';}catch(e){return '0';}})();", new ValueCallback<String>() { // from class: com.batared.MainActivity.10
                             @Override // android.webkit.ValueCallback
 /* 1085 */                  public void onReceiveValue(String str) {
 /* 88 */                        if (MainActivity.this.immersiveMediaPolling && MainActivity.this.immersiveBrowsingEnabled && MainActivity.this.webView != null) {
@@ -1371,7 +1516,7 @@
 /* 88 */                                MainActivity.this.immersiveMediaPolling = false;
 /* 88 */                                MainActivity.this.webView.evaluateJavascript("window.__bataredAutoOpenNoteMedia&&window.__bataredAutoOpenNoteMedia();", null);
                                     } else if (MainActivity.access$1808(MainActivity.this) < 12) {
-/* 88 */                                MainActivity.this.webView.postDelayed(new Runnable() { // from class: com.codex.xhsweb.MainActivity.10.1
+/* 88 */                                MainActivity.this.webView.postDelayed(new Runnable() { // from class: com.batared.MainActivity.10.1
                                             @Override // java.lang.Runnable
 /* 1102 */                                  public void run() {
 /* 88 */                                        MainActivity.this.pollImmersiveMediaOpen();
@@ -1661,7 +1806,7 @@
 /* 1384 */          if (this.webView == null) {
 /* 1385 */              fadeOutNoteLeft();
                     } else {
-/* 1400 */              this.webView.evaluateJavascript("(function(){try{var root=document.querySelector('.note-detail,.note-container,.note-slider,.media-container');if(!root){return '0';}var media=root.querySelectorAll('img,video');for(var i=0;i<media.length;i++){var m=media[i];if(m.tagName==='IMG'&&m.complete&&(m.naturalWidth||0)>0){return '1';}if(m.tagName==='VIDEO'&&m.readyState>0){return '1';}}if((root.innerText||'').length>30){return '1';}return '0';}catch(e){return '0';}})();", new ValueCallback<String>() { // from class: com.codex.xhsweb.MainActivity.11
+/* 1400 */              this.webView.evaluateJavascript("(function(){try{var root=document.querySelector('.note-detail,.note-container,.note-slider,.media-container');if(!root){return '0';}var media=root.querySelectorAll('img,video');for(var i=0;i<media.length;i++){var m=media[i];if(m.tagName==='IMG'&&m.complete&&(m.naturalWidth||0)>0){return '1';}if(m.tagName==='VIDEO'&&m.readyState>0){return '1';}}if((root.innerText||'').length>30){return '1';}return '0';}catch(e){return '0';}})();", new ValueCallback<String>() { // from class: com.batared.MainActivity.11
                             @Override // android.webkit.ValueCallback
 /* 1402 */                  public void onReceiveValue(String str) {
 /* 88 */                        if (!MainActivity.this.noteFadeRunning || MainActivity.this.noteFadeOverlay == null) {
@@ -1670,7 +1815,7 @@
 /* 1406 */                      if (str != null && str.contains("1")) {
 /* 88 */                            MainActivity.this.fadeOutNoteLeft();
                                 } else if (MainActivity.access$2308(MainActivity.this) < 12) {
-/* 88 */                            MainActivity.this.noteFadeOverlay.postDelayed(new Runnable() { // from class: com.codex.xhsweb.MainActivity.11.1
+/* 88 */                            MainActivity.this.noteFadeOverlay.postDelayed(new Runnable() { // from class: com.batared.MainActivity.11.1
                                         @Override // java.lang.Runnable
 /* 1413 */                              public void run() {
 /* 88 */                                    MainActivity.this.pollNoteFadeReady();
@@ -1690,7 +1835,7 @@
 /* 1429 */              return;
                     }
 /* 1431 */          this.noteFadeRevealing = true;
-/* 1443 */          this.noteFadeOverlay.animate().translationX((-this.contentHost.getWidth()) * 0.22f).alpha(0.0f).setDuration(300L).setInterpolator(new PathInterpolator(0.4f, 0.0f, 0.2f, 1.0f)).withEndAction(new Runnable() { // from class: com.codex.xhsweb.MainActivity.12
+/* 1443 */          this.noteFadeOverlay.animate().translationX((-this.contentHost.getWidth()) * 0.22f).alpha(0.0f).setDuration(300L).setInterpolator(new PathInterpolator(0.4f, 0.0f, 0.2f, 1.0f)).withEndAction(new Runnable() { // from class: com.batared.MainActivity.12
                         @Override // java.lang.Runnable
 /* 1439 */              public void run() {
 /* 88 */                    MainActivity.this.finishNoteFade();
@@ -1731,7 +1876,7 @@
 /* 1478 */          this.noteFadeOverlay.setTranslationX(0.0f);
 /* 1469 */          this.noteFadeOverlay.setVisibility(BLOB_PREPARING);
 /* 1480 */          this.webView.goBack();
-/* 1481 */          this.noteFadeOverlay.postDelayed(new Runnable() { // from class: com.codex.xhsweb.MainActivity.13
+/* 1481 */          this.noteFadeOverlay.postDelayed(new Runnable() { // from class: com.batared.MainActivity.13
                         @Override // java.lang.Runnable
 /* 1483 */              public void run() {
 /* 88 */                    MainActivity.this.fadeOutNoteRight();
@@ -1745,7 +1890,7 @@
 /* 1494 */              return;
                     }
 /* 1496 */          this.noteFadeRevealing = true;
-/* 1509 */          this.noteFadeOverlay.animate().translationX(this.contentHost.getWidth() * 0.22f).alpha(0.0f).setDuration(300L).setInterpolator(new PathInterpolator(0.4f, 0.0f, 0.2f, 1.0f)).withEndAction(new Runnable() { // from class: com.codex.xhsweb.MainActivity.14
+/* 1509 */          this.noteFadeOverlay.animate().translationX(this.contentHost.getWidth() * 0.22f).alpha(0.0f).setDuration(300L).setInterpolator(new PathInterpolator(0.4f, 0.0f, 0.2f, 1.0f)).withEndAction(new Runnable() { // from class: com.batared.MainActivity.14
                         @Override // java.lang.Runnable
 /* 1504 */              public void run() {
 /* 88 */                    MainActivity.this.notePageWasActive = false;
@@ -1782,7 +1927,7 @@
 /* 1536 */          this.noteCurtain.animate().cancel();
 /* 1533 */          this.noteCurtain.setVisibility(BLOB_PREPARING);
 /* 1538 */          this.noteCurtain.setAlpha(0.0f);
-/* 1550 */          this.noteCurtain.animate().alpha(1.0f).setDuration(160L).setInterpolator(new PathInterpolator(0.2f, 0.8f, 0.2f, 1.0f)).withEndAction(new Runnable() { // from class: com.codex.xhsweb.MainActivity.15
+/* 1550 */          this.noteCurtain.animate().alpha(1.0f).setDuration(160L).setInterpolator(new PathInterpolator(0.2f, 0.8f, 0.2f, 1.0f)).withEndAction(new Runnable() { // from class: com.batared.MainActivity.15
                         @Override // java.lang.Runnable
 /* 1545 */              public void run() {
 /* 88 */                    MainActivity.this.noteCurtainCovered = true;
@@ -1799,7 +1944,7 @@
 /* 1560 */          if (this.webView == null) {
 /* 1561 */              revealNoteCurtainLeft();
                     } else {
-/* 1576 */              this.webView.evaluateJavascript("(function(){try{var root=document.querySelector('.note-detail,.note-container,.note-slider,.media-container');if(!root){return '0';}var media=root.querySelectorAll('img,video');for(var i=0;i<media.length;i++){var m=media[i];if(m.tagName==='IMG'&&m.complete&&(m.naturalWidth||0)>0){return '1';}if(m.tagName==='VIDEO'&&m.readyState>0){return '1';}}if((root.innerText||'').length>30){return '1';}return '0';}catch(e){return '0';}})();", new ValueCallback<String>() { // from class: com.codex.xhsweb.MainActivity.16
+/* 1576 */              this.webView.evaluateJavascript("(function(){try{var root=document.querySelector('.note-detail,.note-container,.note-slider,.media-container');if(!root){return '0';}var media=root.querySelectorAll('img,video');for(var i=0;i<media.length;i++){var m=media[i];if(m.tagName==='IMG'&&m.complete&&(m.naturalWidth||0)>0){return '1';}if(m.tagName==='VIDEO'&&m.readyState>0){return '1';}}if((root.innerText||'').length>30){return '1';}return '0';}catch(e){return '0';}})();", new ValueCallback<String>() { // from class: com.batared.MainActivity.16
                             @Override // android.webkit.ValueCallback
 /* 1578 */                  public void onReceiveValue(String str) {
 /* 88 */                        if (!MainActivity.this.noteCurtainRunning || MainActivity.this.noteCurtain == null) {
@@ -1808,7 +1953,7 @@
 /* 1582 */                      if (str != null && str.contains("1")) {
 /* 88 */                            MainActivity.this.revealNoteCurtainLeft();
                                 } else if (MainActivity.access$3308(MainActivity.this) < 12) {
-/* 88 */                            MainActivity.this.noteCurtain.postDelayed(new Runnable() { // from class: com.codex.xhsweb.MainActivity.16.1
+/* 88 */                            MainActivity.this.noteCurtain.postDelayed(new Runnable() { // from class: com.batared.MainActivity.16.1
                                         @Override // java.lang.Runnable
 /* 1589 */                              public void run() {
 /* 88 */                                    MainActivity.this.pollNoteContentReady();
@@ -1828,7 +1973,7 @@
 /* 1605 */              return;
                     }
 /* 1607 */          this.noteCurtainRevealing = true;
-/* 1622 */          this.noteCurtain.animate().alpha(0.0f).setDuration(220L).setInterpolator(new PathInterpolator(0.4f, 0.0f, 0.2f, 1.0f)).withEndAction(new Runnable() { // from class: com.codex.xhsweb.MainActivity.17
+/* 1622 */          this.noteCurtain.animate().alpha(0.0f).setDuration(220L).setInterpolator(new PathInterpolator(0.4f, 0.0f, 0.2f, 1.0f)).withEndAction(new Runnable() { // from class: com.batared.MainActivity.17
                         @Override // java.lang.Runnable
 /* 1614 */              public void run() {
 /* 88 */                    MainActivity.this.noteCurtainRunning = false;
@@ -1855,13 +2000,13 @@
 /* 1636 */          this.noteContentPollAttempts = BLOB_PREPARING;
 /* 1634 */          this.noteCurtain.setVisibility(BLOB_PREPARING);
 /* 1638 */          this.noteCurtain.setAlpha(0.0f);
-/* 1657 */          this.noteCurtain.animate().alpha(1.0f).setDuration(160L).setInterpolator(new PathInterpolator(0.2f, 0.8f, 0.2f, 1.0f)).withEndAction(new Runnable() { // from class: com.codex.xhsweb.MainActivity.18
+/* 1657 */          this.noteCurtain.animate().alpha(1.0f).setDuration(160L).setInterpolator(new PathInterpolator(0.2f, 0.8f, 0.2f, 1.0f)).withEndAction(new Runnable() { // from class: com.batared.MainActivity.18
                         @Override // java.lang.Runnable
 /* 1645 */              public void run() {
 /* 88 */                    if (MainActivity.this.webView != null) {
 /* 88 */                        MainActivity.this.webView.goBack();
                             }
-/* 88 */                    MainActivity.this.noteCurtain.postDelayed(new Runnable() { // from class: com.codex.xhsweb.MainActivity.18.1
+/* 88 */                    MainActivity.this.noteCurtain.postDelayed(new Runnable() { // from class: com.batared.MainActivity.18.1
                                 @Override // java.lang.Runnable
 /* 1651 */                      public void run() {
 /* 88 */                            MainActivity.this.revealNoteCurtainRight();
@@ -1876,7 +2021,7 @@
 /* 1661 */          if (this.noteCurtain == null || this.contentHost == null || !this.noteCurtainRunning) {
 /* 1662 */              return;
                     }
-/* 1677 */          this.noteCurtain.animate().alpha(0.0f).setDuration(220L).setInterpolator(new PathInterpolator(0.4f, 0.0f, 0.2f, 1.0f)).withEndAction(new Runnable() { // from class: com.codex.xhsweb.MainActivity.19
+/* 1677 */          this.noteCurtain.animate().alpha(0.0f).setDuration(220L).setInterpolator(new PathInterpolator(0.4f, 0.0f, 0.2f, 1.0f)).withEndAction(new Runnable() { // from class: com.batared.MainActivity.19
                         @Override // java.lang.Runnable
 /* 1670 */              public void run() {
 /* 88 */                    MainActivity.this.noteCurtainRunning = false;
@@ -1907,14 +2052,14 @@
 /* 1703 */          this.webView.setLayerType(BLOB_FAILED, null);
 /* 1705 */          this.webView.setTranslationX(this.contentHost.getWidth() * 0.16f);
 /* 1706 */          this.webView.setAlpha(0.7f);
-/* 1731 */          this.webView.animate().translationX(0.0f).alpha(1.0f).setDuration(280L).setInterpolator(new PathInterpolator(0.2f, 0.8f, 0.2f, 1.0f)).withEndAction(new Runnable() { // from class: com.codex.xhsweb.MainActivity.21
+/* 1731 */          this.webView.animate().translationX(0.0f).alpha(1.0f).setDuration(280L).setInterpolator(new PathInterpolator(0.2f, 0.8f, 0.2f, 1.0f)).withEndAction(new Runnable() { // from class: com.batared.MainActivity.21
                         @Override // java.lang.Runnable
 /* 1714 */              public void run() {
 /* 88 */                    MainActivity.this.noteAnimationRunning = false;
 /* 88 */                    if (MainActivity.this.webView != null) {
 /* 88 */                        MainActivity.this.webView.setTranslationX(0.0f);
 /* 88 */                        MainActivity.this.webView.setAlpha(1.0f);
-/* 88 */                        MainActivity.this.webView.postDelayed(new Runnable() { // from class: com.codex.xhsweb.MainActivity.21.1
+/* 88 */                        MainActivity.this.webView.postDelayed(new Runnable() { // from class: com.batared.MainActivity.21.1
                                     @Override // java.lang.Runnable
 /* 1721 */                          public void run() {
 /* 88 */                                if (MainActivity.this.webView != null) {
@@ -1944,7 +2089,7 @@
 /* 1799 */          this.webView.animate().translationX(this.contentHost.getWidth() * 0.12f).alpha(0.2f).setDuration(220L).setInterpolator(new PathInterpolator(0.4f, 0.0f, 0.2f, 1.0f)).withEndAction(new AnonymousClass22()).start();
                 }
 
-                /* JADX INFO: renamed from: com.codex.xhsweb.MainActivity$22, reason: invalid class name */
+                /* JADX INFO: renamed from: com.batared.MainActivity$22, reason: invalid class name */
 /* 1751 */      class AnonymousClass22 implements Runnable {
 /* 1752 */          AnonymousClass22() {
                     }
@@ -1959,7 +2104,7 @@
 /* 88 */                MainActivity.this.webView.setTranslationX(0.0f);
 /* 88 */                MainActivity.this.webView.setLayerType(MainActivity.BLOB_PREPARING, null);
 /* 88 */                MainActivity.this.webView.goBack();
-/* 88 */                MainActivity.this.webView.postDelayed(new Runnable() { // from class: com.codex.xhsweb.MainActivity.22.1
+/* 88 */                MainActivity.this.webView.postDelayed(new Runnable() { // from class: com.batared.MainActivity.22.1
                             @Override // java.lang.Runnable
 /* 1766 */                  public void run() {
 /* 88 */                        if (MainActivity.this.webView == null) {
@@ -1968,7 +2113,7 @@
                                 }
 /* 1771 */                      MainActivity.this.webView.setTranslationX((-MainActivity.this.contentHost.getWidth()) * 0.06f);
 /* 88 */                        MainActivity.this.webView.setAlpha(0.25f);
-/* 1794 */                      MainActivity.this.webView.animate().translationX(0.0f).alpha(1.0f).setDuration(260L).setInterpolator(new PathInterpolator(0.2f, 0.8f, 0.2f, 1.0f)).withEndAction(new Runnable() { // from class: com.codex.xhsweb.MainActivity.22.1.1
+/* 1794 */                      MainActivity.this.webView.animate().translationX(0.0f).alpha(1.0f).setDuration(260L).setInterpolator(new PathInterpolator(0.2f, 0.8f, 0.2f, 1.0f)).withEndAction(new Runnable() { // from class: com.batared.MainActivity.22.1.1
                                     @Override // java.lang.Runnable
 /* 1782 */                          public void run() {
 /* 88 */                                MainActivity.this.noteAnimationRunning = false;
@@ -2282,13 +2427,14 @@
 /* 1997 */          this.videoDownloadButton.setImageResource(R.drawable.ic_download);
 /* 1998 */          this.videoDownloadButton.setImageTintList(ColorStateList.valueOf(-1));
 /* 2000 */          this.videoDownloadButton.setPadding(dp(10), dp(10), dp(10), dp(10));
-/* 2001 */          this.videoDownloadButton.setBackground(roundedBackground(this.brandColor, dp(22)));
+                    /* 2.0.17：与设置球 / 通知球共用深浅色配色 */
+                    applyBallTheme(this.videoDownloadButton);
 /* 2003 */          this.videoDownloadButton.setContentDescription("下载视频");
 /* 1954 */          this.videoDownloadButton.setClickable(true);
 /* 1954 */          this.videoDownloadButton.setFocusable(true);
 /* 2006 */          this.videoDownloadButton.setVisibility(8);
 /* 2008 */          this.videoDownloadButton.setElevation(dp(6));
-/* 2010 */          this.videoDownloadButton.setOnClickListener(new View.OnClickListener() { // from class: com.codex.xhsweb.MainActivity.23
+/* 2010 */          this.videoDownloadButton.setOnClickListener(new View.OnClickListener() { // from class: com.batared.MainActivity.23
                         @Override // android.view.View.OnClickListener
 /* 2012 */              public void onClick(View view) {
 /* 88 */                    if (MainActivity.this.webView == null) {
@@ -2313,7 +2459,7 @@
 /* 2043 */          this.settingsBallButton.setVisibility(8);
 /* 2045 */          this.settingsBallButton.setElevation(dp(6));
 /* 2047 */          applySettingsBallTheme();
-/* 2048 */          this.settingsBallButton.setOnClickListener(new View.OnClickListener() { // from class: com.codex.xhsweb.MainActivity.24
+/* 2048 */          this.settingsBallButton.setOnClickListener(new View.OnClickListener() { // from class: com.batared.MainActivity.24
                         @Override // android.view.View.OnClickListener
 /* 2050 */              public void onClick(View view) {
 /* 2051 */                  AppLog.i("Settings", "settings ball click");
@@ -2321,6 +2467,23 @@
                         }
                     });
 /* 2055 */          this.settingsBallButton.setOnTouchListener(new SettingsBallTouchListener());
+                    /* 2.1.7：长按设置球去哪儿由悬浮球设置里选择（默认笔记工具，可改多账号） */
+                    this.settingsBallButton.setOnLongClickListener(new View.OnLongClickListener() {
+                        @Override // android.view.View.OnLongClickListener
+                        public boolean onLongClick(View view) {
+                            Haptics.play(MainActivity.this, Haptics.TAP);
+                            if (AppSettings.getBallLongPressAction(MainActivity.this)
+                                    == AppSettings.BALL_LONG_ACCOUNTS) {
+                                AppLog.i("Settings", "settings ball long press -> accounts");
+                                openSettingsWithAccounts();
+                            } else {
+                                AppLog.i("Settings", "settings ball long press -> toolkit");
+                                NoteToolkit.show(MainActivity.this, MainActivity.this.webView,
+                                        MainActivity.this.darkMode, MainActivity.this.brandColor);
+                            }
+                            return true;
+                        }
+                    });
 /* 2056 */          FrameLayout.LayoutParams layoutParams2 = new FrameLayout.LayoutParams(dp(40), dp(40), 8388693);
 /* 2059 */          layoutParams2.rightMargin = dp(16);
 /* 2060 */          layoutParams2.bottomMargin = dp(76);
@@ -2329,18 +2492,21 @@
 /* 2064 */          this.notificationBallButton.setImageResource(R.drawable.ic_notification);
 /* 2065 */          this.notificationBallButton.setImageTintList(ColorStateList.valueOf(-1));
 /* 2066 */          this.notificationBallButton.setPadding(dp(10), dp(10), dp(10), dp(10));
-/* 2067 */          this.notificationBallButton.setBackground(roundedBackground(this.brandColor, dp(22)));
+                    /* 2.0.17：与其它两个球共用深浅色配色 */
+                    applyBallTheme(this.notificationBallButton);
 /* 2069 */          this.notificationBallButton.setContentDescription("通知");
 /* 1954 */          this.notificationBallButton.setClickable(true);
 /* 1954 */          this.notificationBallButton.setFocusable(true);
 /* 2072 */          this.notificationBallButton.setVisibility(8);
 /* 2074 */          this.notificationBallButton.setElevation(dp(6));
-/* 2076 */          this.notificationBallButton.setOnClickListener(new View.OnClickListener() { // from class: com.codex.xhsweb.MainActivity.25
+/* 2076 */          this.notificationBallButton.setOnClickListener(new View.OnClickListener() { // from class: com.batared.MainActivity.25
                         @Override // android.view.View.OnClickListener
 /* 2078 */              public void onClick(View view) {
 /* 88 */                    MainActivity.this.openNotifications();
                         }
                     });
+                    /* 2.0.17：通知球支持拖动，和下载球 / 设置球一致 */
+                    this.notificationBallButton.setOnTouchListener(new NotificationBallTouchListener());
 /* 2082 */          FrameLayout.LayoutParams layoutParams3 = new FrameLayout.LayoutParams(dp(44), dp(44), 8388693);
 /* 2085 */          layoutParams3.rightMargin = dp(16);
 /* 2086 */          layoutParams3.bottomMargin = dp(126);
@@ -2603,6 +2769,8 @@
 /* 88 */                MainActivity.this.injectBrandSkin(webView);
 /* 88 */                MainActivity.this.injectBottomBarAutoHide(webView);
 /* 88 */                MainActivity.this.applyImmersiveMode(str);
+                        /* 2.1.9：整页加载完成后再算一次通知球（登录页跳首页 / 消息页刷新） */
+                        MainActivity.this.updateNotificationBallVisibility();
                     }
 
                     @Override // android.webkit.WebViewClient
@@ -2759,7 +2927,7 @@
 /* 2487 */                  webView2.getSettings().setJavaScriptEnabled(true);
 /* 2488 */                  webView2.getSettings().setDomStorageEnabled(true);
 /* 2489 */                  webView2.getSettings().setUserAgentString(MainActivity.DESKTOP_USER_AGENT);
-/* 2490 */                  webView2.setWebViewClient(new WebViewClient() { // from class: com.codex.xhsweb.MainActivity.AppChromeClient.1
+/* 2490 */                  webView2.setWebViewClient(new WebViewClient() { // from class: com.batared.MainActivity.AppChromeClient.1
                                 @Override // android.webkit.WebViewClient
 /* 2494 */                      public boolean shouldOverrideUrlLoading(WebView webView3, WebResourceRequest webResourceRequest) {
 /* 88 */                            MainActivity.this.handlePopupNavigation(webResourceRequest.getUrl(), webView3);
@@ -3813,14 +3981,9 @@
                     if (this.topProgress != null) {
                         this.topProgress.setProgressTintList(ColorStateList.valueOf(this.brandColor));
                     }
-                    if (this.videoDownloadButton != null) {
-                        this.videoDownloadButton.setBackground(
-                                roundedBackground(this.brandColor, dp(22)));
-                    }
-                    if (this.notificationBallButton != null) {
-                        this.notificationBallButton.setBackground(
-                                roundedBackground(this.brandColor, dp(22)));
-                    }
+                    /* 2.0.17：三个球统一走 applyBallTheme，深色下一起变柔和 */
+                    applyBallTheme(this.videoDownloadButton);
+                    applyBallTheme(this.notificationBallButton);
                     if (this.loadingBrandText != null) {
                         this.loadingBrandText.setTextColor(this.brandColor);
                     }
@@ -3872,8 +4035,54 @@
                             + "}}";
                 }
 
+                /* 2.0.17：原生主题清理脚本——撤掉壳 CSS、画布改色、logo 重绘与硬编码色标记。 */
+                private String buildNativeThemeReset() {
+                    return "(function(){try{"
+                            + "window.__bataredNativeTheme=true;"
+                            + "var s=document.getElementById('batared-brand-style');"
+                            + "if(s&&s.parentNode){s.parentNode.removeChild(s);}"
+                            + "if(window.__bataredCanvasObserver){try{window.__bataredCanvasObserver.disconnect();}"
+                            + "catch(e){}window.__bataredCanvasObserver=null;}"
+                            + "var root=document.documentElement;"
+                            + "if(root){"
+                            + "root.classList.remove('batared-dark','batared-logo-tint',"
+                            + "'batared-logo-official','batared-logo-color');"
+                            + "['--batared-primary','--batared-on-primary','--batared-soft','--batared-frame',"
+                            + "'--batared-logo-img','--batared-logo-filter','background-color','background-image']"
+                            + ".forEach(function(p){root.style.removeProperty(p);});}"
+                            + "if(document.body){document.body.style.removeProperty('background-color');"
+                            + "document.body.style.removeProperty('background-image');}"
+                            + "var marked=document.querySelectorAll('[data-batared-bar]');"
+                            + "for(var i=0;i<marked.length;i++){marked[i].removeAttribute('data-batared-bar');}"
+                            + "['#global','#mfContainer','.feeds-page'].forEach(function(sel){"
+                            + "var n=document.querySelector(sel);if(n){"
+                            + "n.style.removeProperty('background-color');"
+                            + "n.style.removeProperty('background-image');}});"
+                            + "var header=document.querySelector("
+                            + "'#global>.header-container:first-of-type>header.mask-paper');"
+                            + "if(header){['background-color','background-image','backdrop-filter',"
+                            + "'-webkit-backdrop-filter','box-shadow','height','min-height','max-height']"
+                            + ".forEach(function(p){header.style.removeProperty(p);});}"
+                            + "var container=document.querySelector('#global>.header-container:first-of-type');"
+                            + "if(container){['background-color','background-image','height','min-height',"
+                            + "'max-height'].forEach(function(p){container.style.removeProperty(p);});}"
+                            + "var im=document.querySelector('.xhs-im-page');"
+                            + "if(im){im.style.removeProperty('margin-top');im.style.removeProperty('padding-top');}"
+                            + "}catch(e){}})();";
+                }
+
                 private void injectBrandSkin(WebView webView) {
                     if (webView == null) {
+                        return;
+                    }
+                    /* 2.1.0：阅读增强 / 内容过滤 / 评论增强都在网页里跑，和外观无关，
+                       所以原生主题分支之前先注入一次。 */
+                    injectBoost(webView);
+                    /* 2.0.17：原生主题。不注入 batared_glass.css、品牌色覆盖、logo 重绘、
+                       硬编码红条改写，网页完全保持官方原生外观；同时把已经注入的撤干净，
+                       这样在设置里来回切也能立刻看到差别。 */
+                    if (this.nativeTheme) {
+                        webView.evaluateJavascript(buildNativeThemeReset(), null);
                         return;
                     }
                     if (this.glassCss == null) {
@@ -3891,6 +4100,7 @@
                     }
                     webView.evaluateJavascript(
                             "(function(){try{"
+                                    + "window.__bataredNativeTheme=false;"
                                     + "window.__bataredLogoMode=" + logoMode + ";"
                                     + "window.__bataredPrimaryHex='" + brandHex + "';"
                                     + "var style=document.getElementById('batared-brand-style');"
@@ -3959,6 +4169,46 @@
                     if (logoTintScript != null && !logoTintScript.isEmpty()) {
                         webView.evaluateJavascript(logoTintScript, null);
                     }
+                }
+
+                /* 2.1.0：把设置项拼成一份配置交给网页端脚本 */
+                private String buildBoostConfig() {
+                    try {
+                        org.json.JSONObject config = new org.json.JSONObject();
+                        config.put("clean", AppSettings.isCleanReadingEnabled(this));
+                        String keywords = AppSettings.getFilterKeywords(this);
+                        String authorsText = AppSettings.getFilterAuthors(this);
+                        config.put("keywords", keywords);
+                        config.put("authors", authorsText);
+                        config.put("filterAds", AppSettings.isFilterAdsEnabled(this));
+                        config.put("filterOn", !keywords.trim().isEmpty()
+                                || !authorsText.trim().isEmpty()
+                                || AppSettings.isFilterAdsEnabled(this));
+                        config.put("hideHeader", AppSettings.isHideWebHeader(this));
+                        return config.toString();
+                    } catch (org.json.JSONException e) {
+                        AppLog.e("Boost", "build config failed", e);
+                        return "{}";
+                    }
+                }
+
+                private void injectBoost(WebView webView) {
+                    if (webView == null) {
+                        return;
+                    }
+                    String script = readAppAsset("batared_boost.js");
+                    if (script == null || script.isEmpty()) {
+                        return;
+                    }
+                    String config = buildBoostConfig();
+                    /* 已经注入过的页面只推新配置并就地重跑，避免重复 setInterval */
+                    webView.evaluateJavascript(
+                            "(function(){window.__bataredBoostConfig=" + config + ";"
+                                    + "if(window.__bataredBoostApply){"
+                                    + "window.__bataredBoostApply(window.__bataredBoostConfig);return true;}"
+                                    + "return false;})();",
+                            null);
+                    webView.evaluateJavascript(script, null);
                 }
 
                 /**
@@ -4120,6 +4370,8 @@
 
                     @Override // android.view.View.OnClickListener
 /* 4356 */          public void onClick(View view) {
+                            /* 2.0.17：底栏切页也给一下短震 */
+                            Haptics.play(view.getContext(), Haptics.TAP);
 /* 88 */                MainActivity.this.handleTabClick(this.tab);
                     }
                 }
@@ -4194,6 +4446,7 @@
 
                     @Override // java.lang.Runnable
 /* 4428 */          public void run() {
+/* 2.1.8 */            AppLog.i("Theme", "web theme -> " + this.dark);
 /* 88 */                MainActivity.this.applyTheme(this.dark);
                     }
                 }
@@ -4264,7 +4517,7 @@
 
 /* 4496 */      final class VideoButtonTouchListener implements View.OnTouchListener {
                     private boolean dragging;
-                    private final Runnable longPressRunnable = new Runnable() { // from class: com.codex.xhsweb.MainActivity.VideoButtonTouchListener.1
+                    private final Runnable longPressRunnable = new Runnable() { // from class: com.batared.MainActivity.VideoButtonTouchListener.1
                         @Override // java.lang.Runnable
 /* 4509 */              public void run() {
 /* 4498 */                  if (VideoButtonTouchListener.this.target != null && !VideoButtonTouchListener.this.dragging) {
@@ -4341,10 +4594,24 @@
 
 /* 4579 */      final class SettingsBallTouchListener implements View.OnTouchListener {
                     private boolean dragging;
+                    private boolean longPressTriggered;
+                    private View target;
                     private int startLeft;
                     private int startTop;
                     private float startX;
                     private float startY;
+                    /* 2.1.1：OnTouchListener 一返回 true，View 自己的长按检测就永远不会启动，
+                       设置球的长按（打开笔记工具）一直是死的。这里自己起一个计时器补上。 */
+                    private final Runnable longPressRunnable = new Runnable() {
+                        @Override // java.lang.Runnable
+                        public void run() {
+                            if (SettingsBallTouchListener.this.target != null
+                                    && !SettingsBallTouchListener.this.dragging) {
+                                SettingsBallTouchListener.this.longPressTriggered = true;
+                                SettingsBallTouchListener.this.target.performLongClick();
+                            }
+                        }
+                    };
 
 /* 4580 */          SettingsBallTouchListener() {
                     }
@@ -4359,24 +4626,33 @@
 /* 4596 */                      this.startLeft = view.getLeft();
 /* 4597 */                      this.startTop = view.getTop();
 /* 4598 */                      this.dragging = false;
+                                this.longPressTriggered = false;
+                                this.target = view;
+                                /* 2.0.17：设置球按下去也给一下反馈 */
+                                Haptics.play(view.getContext(), Haptics.TAP);
 /* 4599 */                      layoutParams.gravity = 8388659;
 /* 4600 */                      layoutParams.leftMargin = this.startLeft;
 /* 4601 */                      layoutParams.topMargin = this.startTop;
 /* 4602 */                      layoutParams.rightMargin = MainActivity.BLOB_PREPARING;
 /* 4603 */                      layoutParams.bottomMargin = MainActivity.BLOB_PREPARING;
 /* 4604 */                      view.setLayoutParams(layoutParams);
+                                view.postDelayed(this.longPressRunnable, 420L);
                                 return true;
                             case MainActivity.BLOB_READY /* 1 */:
-/* 4631 */                      if (!this.dragging) {
+                                view.removeCallbacks(this.longPressRunnable);
+/* 4631 */                      if (!this.dragging && !this.longPressTriggered) {
 /* 4632 */                          view.performClick();
                                 }
 /* 4634 */                      this.dragging = false;
+                                this.target = null;
+                                this.longPressTriggered = false;
                                 return true;
                             case MainActivity.BLOB_FAILED /* 2 */:
 /* 4607 */                      float rawX = motionEvent.getRawX() - this.startX;
 /* 4608 */                      float rawY = motionEvent.getRawY() - this.startY;
                                 if (Math.abs(rawX) > MainActivity.this.dp(6) || Math.abs(rawY) > MainActivity.this.dp(6)) {
 /* 4611 */                          this.dragging = true;
+                                    view.removeCallbacks(this.longPressRunnable);
                                 }
 /* 4613 */                      if (!this.dragging || !MainActivity.this.settingsBallDraggable) {
                                     return true;
@@ -4388,7 +4664,73 @@
 /* 4627 */                      view.setLayoutParams(layoutParams);
                                 return true;
                             case 3:
+                                view.removeCallbacks(this.longPressRunnable);
 /* 4637 */                      this.dragging = false;
+                                this.target = null;
+                                this.longPressTriggered = false;
+                                return true;
+                            default:
+                                return false;
+                        }
+                    }
+                }
+
+/* 2.0.17 */  final class NotificationBallTouchListener implements View.OnTouchListener {
+                    private boolean dragging;
+                    private int startLeft;
+                    private int startTop;
+                    private float startX;
+                    private float startY;
+
+/* 2.0.17 */      NotificationBallTouchListener() {
+                    }
+
+                    @Override // android.view.View.OnTouchListener
+                    public boolean onTouch(View view, MotionEvent motionEvent) {
+                        FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) view.getLayoutParams();
+                        switch (motionEvent.getActionMasked()) {
+                            case MainActivity.BLOB_PREPARING /* 0 */:
+                                this.startX = motionEvent.getRawX();
+                                this.startY = motionEvent.getRawY();
+                                this.startLeft = view.getLeft();
+                                this.startTop = view.getTop();
+                                this.dragging = false;
+                                layoutParams.gravity = 8388659;
+                                layoutParams.leftMargin = this.startLeft;
+                                layoutParams.topMargin = this.startTop;
+                                layoutParams.rightMargin = MainActivity.BLOB_PREPARING;
+                                layoutParams.bottomMargin = MainActivity.BLOB_PREPARING;
+                                view.setLayoutParams(layoutParams);
+                                Haptics.play(view.getContext(), Haptics.TAP);
+                                return true;
+                            case MainActivity.BLOB_READY /* 1 */:
+                                if (!this.dragging) {
+                                    view.performClick();
+                                }
+                                this.dragging = false;
+                                return true;
+                            case MainActivity.BLOB_FAILED /* 2 */:
+                                float rawX = motionEvent.getRawX() - this.startX;
+                                float rawY = motionEvent.getRawY() - this.startY;
+                                if (Math.abs(rawX) > MainActivity.this.dp(6)
+                                        || Math.abs(rawY) > MainActivity.this.dp(6)) {
+                                    this.dragging = true;
+                                }
+                                if (!this.dragging) {
+                                    return true;
+                                }
+                                int iMax = Math.max(MainActivity.BLOB_PREPARING,
+                                        MainActivity.this.contentHost.getWidth() - view.getWidth());
+                                int iMax2 = Math.max(MainActivity.BLOB_PREPARING,
+                                        MainActivity.this.contentHost.getHeight() - view.getHeight());
+                                layoutParams.leftMargin = Math.max(MainActivity.BLOB_PREPARING,
+                                        Math.min(iMax, this.startLeft + ((int) rawX)));
+                                layoutParams.topMargin = Math.max(MainActivity.BLOB_PREPARING,
+                                        Math.min(iMax2, this.startTop + ((int) rawY)));
+                                view.setLayoutParams(layoutParams);
+                                return true;
+                            case 3:
+                                this.dragging = false;
                                 return true;
                             default:
                                 return false;
@@ -4403,10 +4745,7 @@
                     @Override // android.view.View.OnLongClickListener
 /* 4647 */          public boolean onLongClick(View view) {
 /* 4648 */              view.performHapticFeedback(MainActivity.BLOB_PREPARING);
-/* 88 */                if (MainActivity.this.webView != null) {
-/* 88 */                    MainActivity.this.webView.evaluateJavascript("window.__bataredDownloadNoteImages&&window.__bataredDownloadNoteImages();", null);
-/* 4655 */                  return true;
-                        }
+/* 2.1.8 */            MainActivity.this.downloadNoteImagesLikeBall();
 /* 4655 */              return true;
                     }
                 }
@@ -4794,6 +5133,16 @@
                     }
 
                     @JavascriptInterface
+/* 2.1.0 */          public void noteToolkit(final String action, final String payload) {
+                        MainActivity.this.runOnUiThread(new Runnable() {
+                            @Override // java.lang.Runnable
+                            public void run() {
+                                NoteToolkit.handlePayload(MainActivity.this, action, payload);
+                            }
+                        });
+                    }
+
+                    @JavascriptInterface
 /* 5110 */          public void onJsError(String str, String str2, int i) {
 /* 5111 */              AppLog.e("JS", str + " @ " + str2 + ":" + i, null);
                     }
@@ -4837,7 +5186,7 @@
                     @JavascriptInterface
 /* 5156 */          public void downloadCurrentVideo(final String str, final String str2) {
 /* 5157 */              AppLog.i("Video", "js video source=" + AppLog.safeUrl(str) + " name=" + str2);
-/* 5161 */              MainActivity.this.runOnUiThread(new Runnable() { // from class: com.codex.xhsweb.MainActivity.NativeBridge.1
+/* 5161 */              MainActivity.this.runOnUiThread(new Runnable() { // from class: com.batared.MainActivity.NativeBridge.1
                             @Override // java.lang.Runnable
 /* 5163 */                  public void run() {
                                 String str3;
@@ -4988,7 +5337,7 @@
 
                     @JavascriptInterface
 /* 5272 */          public void onMediaViewerOpened() {
-/* 5273 */              MainActivity.this.runOnUiThread(new Runnable() { // from class: com.codex.xhsweb.MainActivity.NativeBridge.2
+/* 5273 */              MainActivity.this.runOnUiThread(new Runnable() { // from class: com.batared.MainActivity.NativeBridge.2
                             @Override // java.lang.Runnable
 /* 5275 */                  public void run() {
 /* 88 */                        MainActivity.this.setMediaViewerActive(true);
@@ -4998,7 +5347,7 @@
 
                     @JavascriptInterface
 /* 5282 */          public void onMediaViewerClosed() {
-/* 5283 */              MainActivity.this.runOnUiThread(new Runnable() { // from class: com.codex.xhsweb.MainActivity.NativeBridge.3
+/* 5283 */              MainActivity.this.runOnUiThread(new Runnable() { // from class: com.batared.MainActivity.NativeBridge.3
                             @Override // java.lang.Runnable
 /* 5285 */                  public void run() {
 /* 88 */                        MainActivity.this.setMediaViewerActive(false);
@@ -5008,7 +5357,7 @@
 
                     @JavascriptInterface
 /* 5292 */          public void onImmersiveNoteExit() {
-/* 5293 */              MainActivity.this.runOnUiThread(new Runnable() { // from class: com.codex.xhsweb.MainActivity.NativeBridge.4
+/* 5293 */              MainActivity.this.runOnUiThread(new Runnable() { // from class: com.batared.MainActivity.NativeBridge.4
                             @Override // java.lang.Runnable
 /* 5295 */                  public void run() {
 /* 88 */                        if (MainActivity.this.customView != null) {
@@ -5130,15 +5479,87 @@
 /* 5397 */          if (this.webView != null) {
 /* 5398 */              this.webView.onPause();
                     }
+                    /* 2.0.16：进后台 / 去设置页前，把当前账号的最新 Cookie 存一份；
+                       切号进行中 Cookie 处于清空/注入的中间态，不能存，否则会污染旧账号 */
+                    if (!this.accountSwitching && this.appliedAccountId != null
+                            && !this.appliedAccountId.isEmpty()) {
+                        AccountStore.capture(this, AccountStore.load(this), this.appliedAccountId);
+                    }
 /* 5400 */          CookieManager.getInstance().flush();
 /* 5401 */          super.onPause();
                 }
+
+      /* 2.1.1：设置页里改的阅读增强 / 内容过滤 / 评论开关全都跑在网页里，
+         只在导航时注入一次的话，用户改完回来什么都不会变，看着就是“功能坏了”。
+         这里比对配置签名，变了就立刻重推一份给当前页面。 */
+      private void reapplyBoostSettings() {
+          if (this.webView == null) {
+              return;
+          }
+          String signature = buildBoostConfig();
+          if (signature == null || signature.equals(this.appliedBoostSignature)) {
+              return;
+          }
+          this.appliedBoostSignature = signature;
+          injectBoost(this.webView);
+          AppLog.i("Boost", "config re-applied");
+      }
+
+      /* 2.1.1：网页端脚本没跑起来时（比如整页刷新把上下文清了），native 主动补一次 */
+      public void forceReinjectBoost() {
+          if (this.webView == null) {
+              return;
+          }
+          this.appliedBoostSignature = buildBoostConfig();
+          injectBoost(this.webView);
+          AppLog.i("Boost", "force re-inject");
+      }
+
+      /* 2.1.8：长按下载球和笔记工具「全部原图」共用同一套逻辑。
+          invoke batared_download_guard.js 里的 __bataredDownloadNoteImages：
+          DOM 抓笔记主图、排除评论头像图标、URL 拿不到就回退 canvas、最多 30 张。
+          guard 没注入时先补一次再调，避免工具面板里点了没反应。 */
+      public void downloadNoteImagesLikeBall() {
+          if (this.webView == null) {
+              Toast.makeText(this, "请先打开一篇笔记", Toast.LENGTH_SHORT).show();
+              return;
+          }
+          this.webView.evaluateJavascript(
+                  "(function(){if(typeof window.__bataredDownloadNoteImages==='function'){"
+                          + "window.__bataredDownloadNoteImages();return 'ok';}return 'missing';})();",
+                  new ValueCallback<String>() {
+                      @Override
+                      public void onReceiveValue(String value) {
+                          if (value != null && value.contains("ok")) {
+                              return;
+                          }
+                          MainActivity host = MainActivity.this;
+                          if (host.webView == null) {
+                              return;
+                          }
+                          host.injectNoteDownloadGuard(host.webView);
+                          host.webView.evaluateJavascript(
+                                  "window.__bataredDownloadNoteImages&&window.__bataredDownloadNoteImages();",
+                                  null);
+                      }
+                  });
+      }
 
                 @Override // android.app.Activity
 /* 5405 */      protected void onResume() {
 /* 5406 */          super.onResume();
 /* 5407 */          loadFloatingBallSettings();
+                    /* 2.1.4：从设置页回来时按最新开关/颜色重挂护眼色膜 */
+                    EyeCareOverlay.refresh(this);
+                    /* 2.1.1：设置改动立刻生效 */
+                    reapplyBoostSettings();
                     applyBottomBarConfig();
+                    /* 2.0.16：设置页切了账号，回到主界面时执行 Cookie 切换并重载 */
+                    String accountNow = AccountStore.getCurrentId(this);
+                    if (accountNow != null && !accountNow.isEmpty()
+                            && !accountNow.equals(this.appliedAccountId)) {
+                        switchAccountNow(accountNow);
+                    }
                     if (this.appliedBrandColor != this.brandColor) {
                         this.appliedBrandColor = this.brandColor;
                         applyBrandColorToViews();
@@ -5150,6 +5571,14 @@
                         if (this.webView != null) {
                             injectBrandSkin(this.webView);
                         }
+                    }
+                    /* 2.0.17：原生主题开关切换后，回到主界面立刻去掉 / 恢复壳 UI */
+                    if (this.appliedNativeTheme != this.nativeTheme) {
+                        this.appliedNativeTheme = this.nativeTheme;
+                        if (this.webView != null) {
+                            injectBrandSkin(this.webView);
+                        }
+                        AppLog.i("Theme", "native theme -> " + this.nativeTheme);
                     }
 /* 5408 */          if (!this.floatingBallDraggable) {
 /* 5409 */              resetFloatingBallPosition();

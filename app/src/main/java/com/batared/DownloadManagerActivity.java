@@ -1,4 +1,4 @@
-            package com.codex.xhsweb;
+            package com.batared;
 
             import android.app.Activity;
             import android.content.ActivityNotFoundException;
@@ -37,7 +37,7 @@
                 private int primaryText;
                 private int secondaryText;
                 private final Handler handler = new Handler(Looper.getMainLooper());
-                private final Runnable refreshRunnable = new Runnable() { // from class: com.codex.xhsweb.DownloadManagerActivity.1
+                private final Runnable refreshRunnable = new Runnable() { // from class: com.batared.DownloadManagerActivity.1
                     @Override // java.lang.Runnable
 /* 44 */            public void run() {
 /* 28 */                DownloadManagerActivity.this.renderList();
@@ -50,7 +50,11 @@
 /* 52 */            super.onCreate(bundle);
 /* 53 */            AppLog.init(getApplicationContext());
 /* 54 */            AppLog.i("Download", "open download manager");
-/* 55 */            this.darkMode = getIntent().getBooleanExtra("extra_dark_mode", false);
+                    /* 2.1.8：和 2.0.1 之前一样，下载页跟着网页的深浅色走。
+                       优先用主界面传来的网页主题，拿不到才退回系统深浅色。 */
+                    this.darkMode = getIntent().hasExtra(EXTRA_DARK_MODE)
+                            ? getIntent().getBooleanExtra(EXTRA_DARK_MODE, false)
+                            : MainActivity.currentDarkMode(this);
                     this.brandColor = ThemeColor.getPrimary(this);
 /* 56 */            this.pageBackground = this.darkMode ? Color.rgb(10, 10, 10) : -1;
 /* 57 */            int i = this.darkMode ? 26 : 247;
@@ -108,7 +112,7 @@
 /* 113 */           button.setAllCaps(false);
 /* 114 */           button.setBackground(roundedBackground(this.brandColor, dp(22)));
 /* 115 */           button.setStateListAnimator(null);
-/* 116 */           button.setOnClickListener(new View.OnClickListener() { // from class: com.codex.xhsweb.DownloadManagerActivity.2
+/* 116 */           button.setOnClickListener(new View.OnClickListener() { // from class: com.batared.DownloadManagerActivity.2
                         @Override // android.view.View.OnClickListener
 /* 119 */               public void onClick(View view) {
                             try {
@@ -140,16 +144,18 @@
 /* 155 */           LinearLayout linearLayout = new LinearLayout(this);
 /* 156 */           linearLayout.setOrientation(0);
 /* 157 */           linearLayout.setGravity(16);
-/* 156 */           linearLayout.setPadding(dp(8), 0, dp(16), 0);
+/* 156 */           linearLayout.setPadding(dp(6), 0, dp(16), 0);
 /* 159 */           linearLayout.setBackgroundColor(this.pageBackground);
 /* 160 */           linearLayout.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(56)));
 /* 163 */           ImageView imageView = new ImageView(this);
-/* 164 */           imageView.setImageResource(R.drawable.ic_back);
+/* 164 */           imageView.setImageResource(R.drawable.ic_back_round);
 /* 165 */           imageView.setImageTintList(ColorStateList.valueOf(this.primaryText));
+                    imageView.setPadding(dp(11), dp(11), dp(11), dp(11));
+                    imageView.setBackgroundResource(R.drawable.bg_icon_ripple);
 /* 166 */           imageView.setContentDescription("返回");
 /* 167 */           imageView.setClickable(true);
 /* 168 */           imageView.setFocusable(true);
-/* 169 */           imageView.setOnClickListener(new View.OnClickListener() { // from class: com.codex.xhsweb.DownloadManagerActivity.3
+/* 169 */           imageView.setOnClickListener(new View.OnClickListener() { // from class: com.batared.DownloadManagerActivity.3
                         @Override // android.view.View.OnClickListener
 /* 171 */               public void onClick(View view) {
 /* 172 */                   DownloadManagerActivity.this.finish();
@@ -241,7 +247,7 @@
 /* 272 */                   button.setAllCaps(false);
 /* 214 */                   button.setBackground(roundedBackground(this.brandColor, dp(18)));
 /* 274 */                   button.setStateListAnimator(null);
-/* 214 */                   button.setOnClickListener(new View.OnClickListener() { // from class: com.codex.xhsweb.DownloadManagerActivity.4
+/* 214 */                   button.setOnClickListener(new View.OnClickListener() { // from class: com.batared.DownloadManagerActivity.4
                                 @Override // android.view.View.OnClickListener
 /* 277 */                       public void onClick(View view) {
 /* 28 */                            DownloadManagerActivity.this.openDownloadedFile(item);
@@ -274,7 +280,7 @@
 /* 214 */           textView4.setPadding(0, dp(10), 0, 0);
 /* 306 */           textView4.setClickable(true);
 /* 307 */           textView4.setFocusable(true);
-/* 214 */           textView4.setOnClickListener(new View.OnClickListener() { // from class: com.codex.xhsweb.DownloadManagerActivity.5
+/* 214 */           textView4.setOnClickListener(new View.OnClickListener() { // from class: com.batared.DownloadManagerActivity.5
                         @Override // android.view.View.OnClickListener
 /* 310 */               public void onClick(View view) {
 /* 311 */                   DownloadStore.remove(item);

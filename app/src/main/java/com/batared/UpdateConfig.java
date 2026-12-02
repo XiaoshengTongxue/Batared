@@ -1,4 +1,4 @@
-            package com.codex.xhsweb;
+            package com.batared;
 
             import java.util.regex.Matcher;
             import java.util.regex.Pattern;

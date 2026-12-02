@@ -101,6 +101,8 @@
       if (roots[i].getAttribute('data-batared-bar-observed') === '1') { continue; }
       roots[i].setAttribute('data-batared-bar-observed', '1');
       var observer = new MutationObserver(function (records) {
+        /* 2.0.17：原生主题下不再标记任何元素（已建的观察器也会走到这里） */
+        if (window.__bataredNativeTheme) { return; }
         for (var r = 0; r < records.length; r++) {
           var record = records[r];
           if (record.type === 'attributes') {
@@ -118,6 +120,8 @@
   }
 
   function run() {
+    /* 2.0.17：原生主题下不启动扫描 */
+    if (window.__bataredNativeTheme) { return; }
     sweep();
     observe();
   }

@@ -1,4 +1,4 @@
-            package com.codex.xhsweb;
+            package com.batared;
 
             import android.app.Activity;
             import android.app.Dialog;
@@ -36,8 +36,8 @@
                     if (activity == null || activity.isFinishing() || config == null) {
                         return;
                     }
-                    boolean dark = (activity.getResources().getConfiguration().uiMode
-                            & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+                    /* 2.1.8：和 2.0.1 之前一样，更新弹窗跟着网页的深浅色走 */
+                    boolean dark = MainActivity.currentDarkMode(activity);
                     int cardColor = dark ? Color.rgb(28, 28, 28) : Color.WHITE;
                     int boxColor = dark ? Color.rgb(40, 40, 40) : Color.rgb(246, 247, 248);
                     int primaryText = dark ? Color.rgb(238, 238, 238) : Color.rgb(24, 24, 24);

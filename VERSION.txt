@@ -1,14 +1,470 @@
-Batared 纯 WebView 精简版
-========================
-
-显示版本：2.0.10
-安装版本码：211
+显示版本：2.1.9
+安装版本码：231
 源码基线：Batared 1.7.19 (117)
-本版源码起点：2.0.9 (209) 触感反馈版
+本版源码起点：2.1.0 (222)（该分支本身从 2.0.10/211 起线，未包含 2.0.11~2.0.15 各分支改动）
 包名：com.batared
-构建日期：2026-11-29
+构建日期：2026-12-01
 
-本版变化（2.0.10，相对 2.0.9）：设置页新增「项目支持」名单（项目赞助 / 技术支持）。
+本版变化（2.1.9，相对 2.1.8）：修消息页通知悬浮球消失；设置页多账号卡片和关于应用卡片间距。
+
+【修复：消息页通知悬浮球消失】
+N1 旧逻辑要求「底栏 tab == 消息 且 currentMainUrl 是消息页」，且只在 setSelectedTab / onResume
+   时重算。消息页里跳 /notification、从笔记详情退回 /chat 都属于页内路由，tab 不变，
+   通知球停在隐藏状态不再恢复——表现为「经常消失」。
+N2 改成以 WebView 实时地址（兼顾 currentMainUrl）判断是否还在 /chat 或 /notification 页面，
+   并在 updateFloatingBallForUrl()（每次 SPA 路由变化 / onPageStarted）和 onPageFinished 里
+   都重算可见性；不再依赖 tab 变化才刷新。
+N3 加 AppLog「Ball: notification -> true/false url=...」日志，方便在日志里核验。
+
+【修复：设置页卡片贴合】
+S1 2.1.8 把多账号卡片挪到「关于应用」下面时没设 topMargin，两张卡片贴在一起。
+S2 给多账号卡片加 12dp 上间距。
+
+【本版核对】
+V1 aapt2 badging 2.1.9 / 231；证书 c55019af… 不变，可覆盖安装。
+V2 SHA-256 80eb366cbe01d48c81ccfee5990a47c5b1dda6864b9a83badc5ce001913c74fa。
+V3 assembleCoexistRelease 通过；boost / download guard 脚本 node --check 通过。
+V4 无设备 / 模拟器，界面观感需真机确认。
+
+---
+
+显示版本：2.1.8
+安装版本码：230
+源码基线：Batared 1.7.19 (117)
+本版源码起点：2.1.0 (222)（该分支本身从 2.0.10/211 起线，未包含 2.0.11~2.0.15 各分支改动）
+包名：com.batared
+构建日期：2026-12-01
+
+本版变化（2.1.8，相对 2.1.7）：多账号移到「关于应用」下面；深浅色恢复 2.0.1 之前的「跟网页走」；
+笔记工具「全部原图」改为和长按下载球同一套下载逻辑。
+
+【重排：多账号】
+L1 「多账号」从设置页最上面挪到「关于应用」介绍卡片下面、「浏览设置」之前。
+L2 长按设置球选「多账号」进设置页仍直接弹账号面板，功能不变。
+
+【修复：深浅色跟网页走】
+T1 2.1.7 把设置页 / 下载页 / 更新弹窗改成只读系统深浅色，和主界面（网页 onThemeChanged 驱动）对不上。
+T2 恢复 2.0.1 之前的传值链：MainActivity 把当前 darkMode 通过 extra_dark_mode 传给设置页和下载页，
+   更新弹窗用 MainActivity.currentDarkMode() 读主界面当前值；拿不到时才退回系统深浅色。
+T3 MainActivity 新增 currentDarkMode(Context) 与 Theme 日志「web theme -> true/false」，方便核验。
+T4 「外观与主题」面板提示同步改成「深浅色跟随网页」。
+
+【修复：笔记工具「全部原图」】
+D1 原实现走 payload 里的 note.images 逐张下载，和长按下载球两套代码，图容易拿不到。
+D2 现在「全部原图」直接调 MainActivity.downloadNoteImagesLikeBall()，和长按悬浮球同一个入口：
+   都走 download guard 的 __bataredDownloadNoteImages()——DOM 抓笔记主图、排除评论头像图标、
+   URL 拿不到回退 canvas、最多 30 张，guard 没注入会自动补一次再调。
+D3 NoteToolkit 旧的 downloadImages() 逐张下载循环删除。
+
+【本版核对】
+V1 aapt2 badging 2.1.8 / 230；证书 c55019af… 不变，可覆盖安装。
+V2 SHA-256 f4038cdfb9c87ded16ccaad241c3fc057f7bbef82da486428b30e4aa5eb9c4d8。
+V3 assembleCoexistRelease 通过；boost / download guard 脚本 node --check 通过。
+V4 无设备 / 模拟器，界面观感需真机确认。
+
+---
+
+显示版本：2.1.7
+安装版本码：229
+源码基线：Batared 1.7.19 (117)
+本版源码起点：2.1.0 (222)（该分支本身从 2.0.10/211 起线，未包含 2.0.11~2.0.15 各分支改动）
+包名：com.batared
+构建日期：2026-12-01
+
+本版变化（2.1.7，相对 2.1.6）：删掉深浅色设置选项；账号挪到最上面；护眼模式、阅读增强并进浏览设置；
+内容过滤三项合并成一行放在浏览设置下面；悬浮球设置里新增长按跳转选择；修好外观面板底部圆角。
+
+【删除：深浅色设置选项】
+D1 外观与主题面板里的「深浅色」三选一（跟随系统 / 浅色 / 深色）整段删除。
+D2 AppSettings 的 theme_mode_v1 与 get/setThemeMode、themeModeName、themeModeNames 一起删掉；
+   isNightMode() 现在只返回 isSystemNight()，页面配色始终跟系统走。
+D3 MainActivity.onResume 里那段「比较手动深浅色再 recreate」的逻辑删掉；
+   SettingsActivity / DownloadManagerActivity / UpdatePrompt 的注释同步更新。
+   外观与主题摘要只剩主题色名，面板提示改成「深浅色跟随系统」。
+
+【重排：账号 / 护眼 / 阅读增强 / 内容过滤】
+L1 「多账号」挪到设置页最上面，滚动区一进来就是它，图标和应用介绍往下顺延。
+L2 「护眼模式」「阅读增强」并进「浏览设置」卡片，独立的「显示」「阅读」分组删除。
+   浏览设置现在是 5 行：外观与主题 / 触感反馈 / 笔记工具 / 护眼模式 / 阅读增强。
+L3 「屏蔽关键词」「屏蔽博主」「过滤推广笔记」合并成一行「内容过滤」，紧跟在浏览设置下面；
+   点开是面板：关键词和博主各开原来的输入弹窗，推广过滤是开关；
+   摘要显示「关键词 N 个 · 博主 N 位 · 推广过滤」，没设就是「未设置」。
+
+【新增：长按设置球跳转可选】
+B1 悬浮球设置里新增「长按设置球打开」一行，二选一：多账号 / 笔记工具，默认笔记工具（保持原行为）。
+B2 AppSettings 新增 settings_ball_long_press_v1（0 多账号 / 1 笔记工具）。
+B3 选「多账号」后，长按设置球直接进设置页并弹出账号面板（extra_open_accounts）；
+   选「笔记工具」仍走原来的 NoteToolkit。单击设置球始终是进设置，不受影响。
+
+【修复：外观面板底部不是圆角】
+R1 面板内容超过一屏时，ScrollView 会把卡片底边裁成直线，看着像个方角。
+R2 外观与主题、阅读增强两个面板的滚动容器都加了圆角 outline 裁剪，上下两端始终是圆的。
+
+【本版核对】
+V1 dex 内 theme_mode_v1 为 0 处；settings_ball_long_press_v1、「长按设置球打开」在。
+V2 aapt2 badging 2.1.7 / 229；证书 c55019af… 不变，可覆盖安装。
+V3 编译 assembleCoexistRelease 通过，无新增 error。
+
+以下为 2.1.6 变更（历史）
+------------------------
+
+本版变化（2.1.6，相对 2.1.5）：按圈选删掉「评论倒序」「展开楼中楼」；「笔记工具」挪进浏览设置；
+阅读增强两项 + 沉浸浏览 + 下滑隐藏底栏 + 底栏设置合并成一行「阅读增强」，放在浏览设置下面。
+
+【删除：评论倒序 / 展开楼中楼】
+C1 设置页「评论与工具」整组消失：评论倒序、展开楼中楼两行连同开关一起删掉。
+C2 源码一并清干净：AppSettings 的 comment_reverse_v1 / comment_expand_v1 两个键
+   与四个读写方法；MainActivity 拼给网页的 reverseComments / expandReplies 两个字段；
+   batared_boost.js 里的 commentList / reverseComments / expandReplies 三个函数、
+   comment:reverse 与 comment:expand 两个动作、tick 里的两处调用、诊断输出里的 rev= / exp=。
+C3 笔记工具里的「评论倒序」「展开楼中楼」两行一起删掉，「搜索评论」保留。
+
+【调整：笔记工具挪进浏览设置】
+B1 「笔记工具」原来挂在「评论与工具」卡片里，现在并到「浏览设置」卡片最后一行。
+   点击行为不变：有笔记页就直接开工具，没有就提示先打开一篇笔记。
+
+【合并：阅读增强（原 5 项 → 1 行）】
+R1 「纯净阅读模式」「隐藏网页顶栏」「沉浸浏览」「下滑隐藏底栏」「底栏设置」
+   合并成一行「阅读增强」，位置就在「浏览设置」下面，单独一个分组。
+R2 右侧摘要写当前开着哪几项：如「纯净阅读 · 沉浸浏览」；全开显示「全部开启」，全关显示「全部关闭」。
+R3 点开面板：四行开关（每行带一句说明）+ 一行「底栏设置」（摘要 + 箭头，点开原来的显隐 / 排序面板）。
+   开关即时生效，摘要跟着刷新；底栏面板先收掉阅读面板再打开，避免两层弹窗叠在一起。
+
+【本版核对】
+V1 dex 内已无「评论倒序 / 展开楼中楼 / comment_reverse_v1 / comment_expand_v1」；
+   新增「阅读增强 / 全部关闭 / 全部开启」。
+V2 assets 内 batared_boost.js 头为 2.1.6，reverseComments / expandReplies / commentList 均 0 处。
+V3 node --check 通过；aapt2 badging 2.1.6 / 228；证书 c55019af… 不变，可覆盖安装。
+
+以下为 2.1.5 变更（历史）
+------------------------
+
+本版变化（2.1.5，相对 2.1.4）：按圈选把两组设置各合并成一行；设置页返回图标换新的；
+修好「滑动设置页碰到元素就震」；深浅色改为跟随系统（另可手动钉死浅 / 深）。
+
+【合并：外观与主题（原 3 行 → 1 行）】
+M1 「主题色」「原生主题」「顶部 Logo」收成一行「外观与主题」，
+   右侧摘要显示「主题色名 · 深浅色模式」（如：石墨 · 跟随系统）。
+M2 点开是一个分节面板，从上到下：主题色（16 个预设色块 + 自定义颜色入口）、
+   深浅色（跟随系统 / 浅色 / 深色三选一）、原生主题（开关）、顶部 Logo（三选一）。
+   换色、换模式、换 logo 都是就地生效，选中项右侧打勾、行底色刷主题色浅底。
+M3 换主题色或换深浅色后，关闭面板时整页重建一次，摘要与配色一起对齐；
+   只换 logo 就只刷摘要，不重建。跳到「自定义颜色」时先压住重建，
+   避免 Activity 正在 recreate、新弹窗刚出来就跟着消失。
+
+【合并：护眼模式（原 3 行 → 1 行）】
+E1 「护眼模式」「护眼强度」「护眼色」收成一行「护眼模式」：
+   左边标题 + 摘要（已开启 · 暖米黄 · 18%），右边开关直接开关，点左半边开面板。
+E2 面板里一次给全：开启开关、强度滑杆（5%~60%）、6 个预设色块、自定义颜色入口。
+   拖滑杆、点色块都是即时生效，摘要跟着变；面板本身也在色膜下面，调的时候能直接看到。
+E3 原来的「护眼强度」独立弹窗删除（功能并进面板），「护眼眼色」自定义弹窗保留。
+
+【设置页返回图标】
+B1 原来用的是 Android 材料设计的实心箭头（边角是硬的），换成细线 + 圆头收笔的箭头，
+   描边 1.9dp、22dp 视觉尺寸，配一层圆形涟漪底，点下去有反馈。
+B2 下载管理页顶栏同一个图标一起换掉，两页观感一致。
+
+【修复：滑动设置页就震动】
+V1 原因：可点行和开关把震动挂在 ACTION_DOWN 上——手指刚碰到就震，
+   于是上下滑两屏能连震十几次。
+V2 改法：震动挪到「按下并抬起、真成了一次点击」这一刻；
+   开关挪到「值真的变了」这一刻。滑动时手指扫过任何元素都不再震，
+   点击的反馈一点没少（设置项、开关、弹窗内的行都还在震）。
+
+【新增：深浅色跟随系统】
+D1 新增 theme_mode_v1（0 跟随系统 / 1 浅色 / 2 深色，默认 0）。
+   isNightMode() = 固定值优先，跟随系统时读 Configuration.UI_MODE_NIGHT_MASK。
+D2 主界面、设置页、下载管理页统一改读 isNightMode()，不再靠 intent extra 传值
+   ——原来设置页拿到的是打开那一刻的值，系统切了深色它还是浅的。
+D3 系统切深浅色时 Activity 由系统重建，onCreate 重新读一次配置即跟着变；
+   设置页里手动改了模式，关面板重建一次；回主界面时 onResume 比对不一致就 recreate。
+
+【顺手修掉的一处排版 bug】
+T1 「笔记工具」那行的摘要是长句，而标题是 weight=1 + width=0，摘要按 wrap_content
+   量出满宽后把标题挤成 0 宽——截图里「笔记工具」四个字整行消失，只剩一句灰字。
+   现在摘要封了 56% 屏宽上限（超了走省略号），文案也缩成「导出 / 下载 / 摘要 / 诊断」。
+
+以下为 2.1.4 变更（历史）
+------------------------
+
+本版变化（2.1.4，相对 2.1.3）：按圈选再删 2 项；新增护眼模式（作用于窗口显示层）；
+修好「导出文件里没有图片」；修好「视频进度条只能点不能拖」。
+
+【删除】
+D1 长按倍速（long_press_speed_v1）
+   设置行、AppSettings 读写、JS 的 longPressTimer / longPressVideo / installLongPress()、
+   touchstart / touchend / touchcancel 三个监听、tick 调用、配置字段 longPress、
+   诊断里的 lp 全部删除。视频播放状态不再被脚本改写。
+D2 首页布局（feed_columns_v1）
+   设置行、选择弹窗 showFeedColumnsDialog()、get/set/feedColumnsName、buildCss 里的
+   两段 column-count 规则、applyFeedColumns()、tick 调用、配置字段 columns、
+   诊断里的 col 全部删除。首页完全跟随官方。
+   阅读增强现在剩 2 行：纯净阅读模式、隐藏网页顶栏。
+
+【新增：护眼模式（显示分组）】
+E1 作用在窗口显示层，不是网页层。
+   在 Activity 的 android.R.id.content 最上面盖一层半透明色膜（EyeCareOverlay），
+   首页、笔记、设置页同时生效；官方页面结构怎么改都不受影响，也不会像 CSS 那样
+   只染半边容器。色膜不可点击、不可聚焦、不参与无障碍，触摸事件照常落到下面的
+   WebView，滑动 / 点按 / 视频拖动都不受影响。
+E2 可自己调：
+   护眼模式（开关）／护眼强度（5%~60%，默认 18%，拖滑杆实时预览）／
+   护眼色（6 个预设：暖米黄、豆沙绿、淡青、浅玫瑰、中性灰、茶褐；
+   另有色相 / 饱和度 / 明度三根滑杆自定义，实时预览 + 应用 / 取消）。
+   设置页自己也挂同一层色膜，调的时候就能看到效果，不用来回切换。
+E3 颜色只存 RGB，透明度统一由强度决定，避免存了半透明色之后越叠越淡；
+   从设置页返回主界面时 onResume 重挂一次，立刻生效。
+
+【修复：导出文件里没有图片】
+F1 日志证据（2.1.3 / 225，02:13）：
+   NoteToolkit: action=export:md images=1 video=false comments=6
+   NoteToolkit: action=export:png images=1 video=false comments=6
+   说明笔记数据里确实有 1 张图，原生也收到了，问题出在下载环节——旧代码只试一种
+   地址（去掉 !样式 后缀 + 强制 https），拿不到就静默返回 null，导出文件里自然没图。
+F2 同一张图的小红书 CDN 地址有几种写法，现在按顺序都试一遍：
+   ① https + !nc_n_webp_mw_1（站点自己在用的 webp 样式，体积小、命中率最高）
+   ② https + !nd_dft_wlteh_webp_3
+   ③ https 裸地址
+   ④ http + !nc_n_webp_mw_1（部分节点只认 http，网络安全配置已放行 xhscdn）
+   ⑤ http 裸地址
+F3 下载器增强：自己跟 301/302/303/307/308（http→https 跨协议跳转系统不跟）；
+   单图上限 8MB→12MB；Accept 只声明 webp/jpeg/png，免得 CDN 回 AVIF 解不了；
+   失败时记 image http <code>，解码失败记尺寸与 mime，下一次日志能直接看出卡在哪一步。
+F4 解码与排版：按像素总量降采样（上限 1000 万像素），RGB_565 解不出时自动换
+   ARGB_8888 重试；超高的长图不再等比压成一条，而是按 1600px 切片连续排下去。
+F5 抽取增强（网页端）：状态树 imageList 取不到时，用详情页已渲染的
+   img / srcset / data-src 兜底；视频笔记再用 video.cover 与 og:image 兜底。
+F6 导出提示写清结果：Markdown 提示「已写入 N 条图片链接」；长图 / PDF 提示
+   「已画入 N 块图片」或「图片下载失败，只导出了文字」。
+   日志新增 export images=N fetched=K blocks=B，一眼看出抽到几张、下到几张、画进去几块。
+
+【修复：视频进度条只能点不能拖】
+G1 原因：网页版播放器在桌面 UA 下只监听 mousedown→mousemove 这套鼠标事件。
+   WebView 里手指按下只会合成一次点击，拖动过程中的 touchmove 不会补成 mousemove，
+   于是进度条只能点、拖不动。
+G2 做法：新增 installVideoSeek()，在视频区域内接管横向拖动——手指横向位移多少像素，
+   就按视频宽度与时长换算出新的 currentTime；页面自己的进度条监听 timeupdate，会跟着走。
+   先判方向（|dx| ≥ 12 且 |dx| ≥ |dy| × 1.2 才接管），竖着划仍然是滚页面，
+   双指缩放不受影响。
+
+【为什么这两项删掉而不是修】
+R1 长按倍速要和播放器抢 playbackRate，官方每次 play / seek 都会写回 1 倍，
+   与 2.1.3 已删掉的全局倍速是同一类问题。
+R2 首页布局靠在卡片父容器上写 column-count，官方改版换了容器或改成 grid 就失效，
+   而且双列时卡片宽度被内联样式顶住，经常出现半列空白。
+
+
+以下为 2.1.3 变更（历史）
+------------------------
+本版变化（2.1.3，相对 2.1.2）：按你的圈选再删 3 项，设置项与实现代码一并移除。
+
+【删除】
+D1 阅读背景（reading_bg_v1）
+   设置行、选择弹窗、get/set、readingBackgroundName()、buildCss 里的三段背景规则、
+   bgScope() / TEXT_SCOPE 常量、配置字段 bg、诊断里的 bg 全部删除。
+   纯净阅读模式仍然只负责剥掉评论 / 推荐 / 底栏。
+D2 视频倍速（video_speed_v1 / video_speed_enabled_v1）
+   设置行、倍速选择弹窗、videoSpeedLabel() / speedText()、enforceRate()、applySpeed()、
+   视频 ratechange / play / playing / loadeddata / seeked 五个监听、配置字段
+   speedEnabled / speedPercent、诊断里的 speed、启动日志里的 speed 全部删除。
+   播放器回到官方默认速度，不再被强制改写 playbackRate。
+D3 自动跳过弹窗（skip_popup_v1）
+   设置行、开关、skipPopup()、lastSkip、tick 调用、配置字段 skipPopup、诊断里的 popup 删除。
+
+【保留】
+K1 阅读增强现在剩 4 行：纯净阅读模式、长按倍速、隐藏网页顶栏、首页布局。
+K2 长按倍速保留：按住画面临时 3 倍、松手恢复，跟全局倍速无关，不需要任何常驻轮询。
+   顺手补了个小口子——开关关掉后已注册的触摸监听不再生效（之前关掉还会继续触发）。
+K3 内容过滤、评论增强、笔记工具、导出、收藏夹、诊断都不动。
+
+【为什么这三项删掉而不是修】
+R1 阅读背景只改 #noteContainer 系的背景色，官方改版后正文挂在别的容器里，选「护眼米黄」
+   经常只有半边变色，观感比不改更差。
+R2 视频倍速要跟播放器抢 playbackRate，官方每次 play / seek 都会写回 1，
+   2.1.1 挂五个事件去拽，结果是与播放器互相打架：偶尔卡顿、进度条跳回。
+   这类改写播放状态的开关，代价大于收益。
+R3 自动跳过弹窗靠文案正则匹配（登录 / 更新 / 红包…）再点 close，官方换一版文案就失效，
+   且会误点正常的关闭按钮，属于「看着聪明、实际不可靠」。
+
+【本版顺带核对】
+V1 设置页读的是 AppSettings 里的 5 个键，删除后 dex 内已无 reading_bg_v1 / video_speed_v1 /
+   video_speed_enabled_v1 / skip_popup_v1，也没有「阅读背景 / 视频倍速 / 自动跳过弹窗」字样。
+V2 batared_boost.js 里 cfg.bg / cfg.speedEnabled / cfg.speedPercent / cfg.skipPopup 均为 0 处，
+   applySpeed / skipPopup / enforceRate / bgScope 均已不存在。
+V3 node 语法检查通过，离线桩测试（带循环引用的笔记对象）副本 / 摘要 / 导出仍正常出 JSON。
+V4 2.1.2 修好的笔记工具链路未回退：safeText / notePayload / 路由 id 取笔记都还在。
+
+以下为 2.1.2 变更（历史）
+------------------------
+本版变化（2.1.2，相对 2.1.1）：按你的要求删掉 5 项功能，并修好「笔记工具全部提示读不到内容」。
+
+【删除：设置项 + 全部实现代码】
+D1 正文字号（reading_font_v1）：设置行、选择弹窗、SharedPreferences 读写、FONT_PX 常量、
+   buildCss 里的 font-size 规则、诊断输出里的 font 字段，全部移除。
+D2 正文行距（reading_line_v1）：同上，含 LINE_RATE 常量与 line-height 规则。
+D3 图文自动翻页（auto_turn_v1）：设置行、开关、autoTurn()、lastTurn、mediaCount()、
+   nextSlideButton()、tick 调用、配置字段 autoTurn 一并删除。
+D4 翻页间隔（auto_turn_interval_v1）：设置行、选择弹窗、get/set、autoTurnInterval 配置字段删除。
+D5 精确发布时间（exact_time_v1）：设置行、开关、exactTime()、pad()、formatTime()、
+   tick 调用、配置字段 exactTime 删除。
+   删除后「阅读增强」剩下：纯净阅读模式、阅读背景、视频倍速、长按倍速、隐藏网页顶栏、
+   首页布局、自动跳过弹窗。
+S1 旧版本留下的 SharedPreferences 键不做清理（不影响运行，重装或清数据即可清空）。
+
+【修复：笔记工具提示「没有读到笔记内容」】
+E1 日志证据（2.1.1 / 223，01:38 起，连点 4 次工具按钮）：
+   NoteToolkit: payload error Converting circular structure to JSON
+     --> starting at object with constructor 'em'
+     |     property 'dep' -> object with constructor 'U'
+     --- property 'computed' closes the circle
+   这是网页端 JSON.stringify 抛出的循环引用错误，原生只收到一个 error，于是统一提示
+   「没有读到笔记内容」。功能没坏，是数据在出门前就炸了。
+E2 根因：__INITIAL_STATE__ 是 Vue 的响应式对象，user.nickname 这类字段可能以 ref / computed
+   对象的形式挂在上面（带 .value、dep、computed）。2.1.1 直接 JSON.stringify(collectNote())
+   整份结果，撞上这些对象就循环引用，一个字段毁掉全部导出。
+   修法：新增 safeText / firstText / safeNumber 三个纯化函数，逐字段强制成 string / number；
+   ref / computed 自动取 .value；再由 notePayload() 组装一份只含纯值的 JSON，
+   外层再包一层 try/catch 兜底。任何一个字段脏了都不会再拖垮整次导出。
+
+【顺带修好的抽取问题】
+F1 取错笔记：SPA 打开详情时 __INITIAL_STATE__.note.currentNoteId 有时不跟着变，
+   原来会抽到上一篇。现在优先用地址栏里的 /explore/<id> 定位，找不到再按 note.noteId 反查。
+F2 只有状态树一条路：状态树没命中就直接判定「没读到」。现在标题 / 正文 / 作者 / 图片
+   都补了 DOM 与 meta 兜底（#detail-title、#detail-desc、.note-text、og:title、
+   og:description、og:image、.author-wrapper .name）。
+F3 __INITIAL_STATE__ 偶尔是字符串：现在会先 JSON.parse 再取。
+F4 评论：状态树里没有时，从 .comment-item 的文本兜底，最多 20 条。
+F5 失败提示更具体：error 里带上当前路径，日志能直接看出是在哪一页点的；
+   提示文案补上「仍不行就点排查 → 诊断信息」。
+
+【另一处日志 bug】
+G1 2.1.1 日志里的 Boost: tick error Cannot read properties of null (reading 'appendChild')：
+   脚本在 onPageStarted 就注入，document.head / documentElement 还没建出来时 styleNode()
+   往 null 上挂节点。现在没有父节点就直接跳过，等下一次 tick 再挂。
+
+【为什么这几项要删，而不是修】
+K1 字号 / 行距写死在内联样式上，只能盖住 #detail-desc 这类老选择器，官方改版后大部分正文
+   节点不吃这套，改了不起作用还容易把标题挤变形。
+K2 自动翻页依赖 .note-slider 的箭头，没有箭头时退化成 ArrowRight 键盘事件，在移动端
+   WebView 里基本不触发，且会跟手势滑动打架。
+K3 精确发布时间要拿到 note.time 才能换算，状态树里这个字段时有时无，实际大多是「3 天前」
+   原样不动，留着反而误导。
+K4 四项都属于「看着能用、实际靠不住」，按你的要求直接删除，设置页也清爽。
+
+以下为 2.0.19 变更（历史）
+------------------------
+
+【设置二级页面】
+T1 主页只留品牌区 + 四个入口：多账号 / 外观与主题 / 浏览与交互 / 关于与支持，
+   每行右侧显示当前状态摘要（账号名、主题色名、浏览模式、版本号）。
+T2 页内导航：同一个 Activity 内只换内容区，顶栏标题跟着变（设置 / 外观与主题 /
+   浏览与交互 / 关于与支持）；返回键与左上箭头先回主页，再按才退出。
+T3 「外观与主题」：主题色、原生主题、顶部 Logo、底栏设置，加一段原生主题说明。
+T4 「浏览与交互」：沉浸浏览Beta、下滑隐藏底栏、触感反馈，以及悬浮球设置入口
+   （摘要显示悬浮球 / 通知球开关状态）。
+T5 「关于与支持」：当前版本（含检查更新）、使用说明、QQ 群、项目支持、请喝咖啡、
+   导出日志、下载管理，以及应用简介。
+T6 改主题色会 recreate()：用 onSaveInstanceState 记住当前二级页，重建后停在原页。
+T7 原来平铺的 17 行收进四个子页，主页从三屏长列表缩到一屏。
+
+【笔记预览读不到标题 / 封面】
+P1 根因一：探测 WebView 走系统默认 UA（带 wv 标志），小红书判定为内置浏览器，
+   返回「打开 App」引导页，页面上没有标题也没有首图。改为与主 WebView 同一个
+   桌面 UA（Chrome/124 Windows），并 setAcceptThirdPartyCookies(true) 共享登录态。
+P2 根因二：封面地址多为 http://sns-webpic-qc.xhscdn.com/...，而 network_security_config
+   只放行 xiaohongshu.com / xhslink.com 的明文流量，下载直接被拦。现在图片地址统一
+   升级为 https（失败再退回原地址），同时放行 xhscdn.com / xhscdn.net。
+P3 新增纯 HTTP 通道并行跑：带 CookieManager 里的登录 Cookie 手动跟随 302，拿到 HTML
+   后先读 og:title / og:image，再读 __INITIAL_STATE__.noteDetailMap 里的 title /
+   urlDefault / nickname，最后退到 <title>。落到 /login 直接判失败。
+P4 两条通道共享一份状态（标题 / 作者 / 首图各自只写一次），谁先读到谁先上屏，
+   互不覆盖，也不互相阻塞。
+P5 探测 WebView 改成真实尺寸（320x520）贴在窗口左上角、alpha 0.01，Dialog 在上层遮住，
+   用户看不见；页面能正常排版解码，图片不再是 0 尺寸。
+P6 JS 补 __INITIAL_STATE__ 读取；首图判断不再死磕 naturalWidth（隐藏 WebView 里常为 0），
+   改为 naturalWidth / width 取大者，小于 120 视为头像跳过。
+P7 标题过滤：登录页标题、「小红书」「你的生活兴趣社区」「打开小红书」都不算笔记标题。
+P8 探测节奏改为 0 / 0.6 / 1.3 / 2.2 / 3.4 / 5.0 秒六次，9 秒兜底提示不变。
+
+以下为 2.0.18 变更（历史）
+------------------------
+
+【笔记链接预览】
+L1 新增 NoteLinkPreview.java：进入软件检测到剪贴板里的笔记链接时，不再弹系统
+   AlertDialog，改为应用内卡片——上半是笔记首图封面，下半是标题与「打开笔记 / 取消」。
+L2 标题与首图来自屏幕外的隐藏 WebView（360x640，左上角负边距移出可视区）：
+   笔记页要登录态和 xsec_token，纯 HTTP 抓 HTML 会被 302 回首页，所以走 WebView。
+L3 新增 assets/batared_note_probe.js：读 og:image / og:title，退化到详情页选择器、
+   再退到「页面里面积最大的图」；小图（naturalWidth < 300）不当首图，避免拿到头像。
+L4 读页面完成后按 0 / 0.7 / 1.5 / 2.6 / 4.0s 五次探测，SPA 晚渲染也能补上；
+   拿到首图立刻停，9s 到点还没图就撤掉转圈并提示「点开笔记可以直接看」。
+L5 封面走 HttpURLConnection（带 Referer 与移动端 UA，超过 6MB 放弃），
+   按最长边压到 1080px 以内、RGB_565 解码，淡入 220ms。
+L6 弹窗配色跟随主题色与深色模式；主按钮用主题色，文字用 ThemeColor.onPrimary()。
+L7 关闭弹窗即销毁隐藏 WebView（移除视图 + stopLoading + about:blank + destroy），不留后台任务。
+L8 「打开笔记」用短链解析后的真实笔记地址（probe 落到 xiaohongshu.com 时更新），
+   解析不了就退回原始链接，行为与原来一致。
+
+【多账号弹窗 UI】
+M1 长按账号的操作弹窗由系统 AlertDialog 换成应用内卡片：圆形首字头像 + 账号名 +
+   「当前账号 · 选择要执行的操作」，下面是重命名 / 删除账号两行，删除用危险色。
+M2 「重命名」由系统输入框换成卡片内输入框（圆角底、主题色保存按钮，空名不关闭弹窗）。
+M3 「删除」换成卡片式确认，说明文字 + 危险色删除按钮。
+M4 账号列表：当前账号的名字与右侧「当前」都用主题色标出；超过 4 个账号限高滚动，
+   不会把弹窗撑出屏幕。
+M5 三个弹窗都跟随深色模式与主题色，按下有短震。
+
+【设置项去小字】
+S1 addSwitchRow 支持无副标题：传 null 只显示标题，行高 66dp → 56dp，与信息行对齐。
+S2 「原生主题」「触感反馈」两行的小字说明删除，开关行为不变。
+
+以下为 2.0.17 变化（相对 2.0.16）：深色悬浮球配色、通知球独立开关与拖动、
+原生主题开关、悬浮球设置精简、全局触感反馈。
+
+【悬浮球深色配色】
+T1 新增 ThemeColor.surfaceForDark()：主色向 #22252B 收敛 46%，保留色相但压低亮度。
+T2 深色模式三个球统一走该底色 + 1dp 白色 16% 描边 + 近白图标；
+   原来用提亮 22% 的主色，压在深色页面上是一块高亮色斑，很突兀。
+T3 新增 applyBallTheme(ImageView)：下载球 / 设置球 / 通知球共用一套配色，
+   applyTheme() 与 applyBrandColorToViews() 都三球一起刷新。
+
+【通知悬浮球独立】
+N1 新增 AppSettings.KEY_NOTIFICATION_BALL_ENABLED（默认 true），设置里单独开关。
+N2 updateNotificationBallVisibility() 只看自己这个值，不再受下载球 / 设置球开关影响。
+N3 新增 NotificationBallTouchListener：与其它两球一致的拖动逻辑（6dp 阈值、
+   边界夹紧、拖动后不触发点击），按下即短震。
+
+【原生主题】
+P1 新增 AppSettings.KEY_NATIVE_THEME（默认 false），设置 → 浏览设置 →「原生主题」。
+P2 开启后 injectBrandSkin() 直接返回并执行清理脚本：移除 batared-brand-style、
+   断开画布观察器、清 html/body/顶栏/频道容器的内联底色、去掉 data-batared-bar 与
+   logo 相关 class/变量——网页完全回到官方原生外观，不加壳 UI、不做主题色修饰。
+P3 batared_brand_sweep.js 增加 __bataredNativeTheme 判断，原生模式下不再扫描标记。
+P4 onResume 增加 appliedNativeTheme 比对，设置页切回来立即生效。
+
+【悬浮球设置精简】
+F1 弹窗只保留三个「显示」开关：下载球 / 设置球 / 消息通知球。
+F2 拖动与点击反馈改为始终开启（floatingBallDraggable / settingsBallDraggable 恒为 true），
+   设置里不再出现「允许拖动」两项。
+F3 「点击震动反馈」升级为全局「触感反馈」，移到浏览设置卡片。
+F4 底栏 TabClickListener 与设置页每个 Switch / 可点行按下即短震。
+F5 版本号 versionName 2.0.17 + versionCode 218。
+
+【多账号】
+A1 新增 AccountStore.java：每个账号保存一份 Cookie 快照（锚点 www / edith / so / 主域），
+   存 batared_prefs 的 multi_account_v1（JSON）；current / applied 两个 id 分开记。
+A2 切换流程：capture 当前账号 → 清空 CookieManager（removeAllCookies）→ 逐个 setCookie
+   注入目标快照 → WebStorage.deleteAllData() 清 localStorage/IndexedDB → 重载首页。
+A3 设置 → 新增「账号」卡片 →「多账号」：弹窗列出全部账号，点一下切换，长按改名/删除，
+   底部「添加新账号」；切换/添加后返回主界面自动重载（带启动加载动画）。
+A4 防污染：capture 的是 applied（真正注入过的账号）而不是 current，连续点击不会把 A 的
+   Cookie 写进 B；切号中间态（accountSwitching）下 onPause 跳过 capture。
+A5 容错：切号被中断（杀进程）时 applied 仍是旧值，下次启动 onResume 比对 current 后补切。
+A6 删空账号自动重建「账号 1」；删当前账号自动切到剩下的第一个。
+A7 onPause 保存当前账号最新 Cookie（网页内登录/退出后状态不丢）。
+A8 版本号 versionName 2.0.16 + versionCode 217。
+
+以下为 2.0.10 变化（相对 2.0.9）：设置页新增「项目支持」名单（项目赞助 / 技术支持）。
 
 【项目支持】
 P1 设置 → 通用卡片，「请作者喝杯咖啡」下面新增「项目支持」行（值：项目赞助 / 技术支持）。
@@ -208,15 +664,16 @@ CN=Batared
 v2 / v3 签名有效
 
 APK SHA-256：
-500E18CF9C18F7F780E875D8A04D1910BA75265826C31003C7F2E167555E5FC3
-APK 大小：655,878 字节
-版本：2.0.5 (205) · com.batared · minSdk 24 / targetSdk 34
+89eec48eb0f916d158e773e01dc015574ebcd01d8d96d5d8f158b5e12b3b8481
+APK 大小：755,972 字节（约 738 KB）
+版本：2.1.7 (229) · com.batared · minSdk 24 / targetSdk 34
 
 本版验证：
-- aapt2 badging：versionCode 205 / versionName 2.0.5
-- apksigner：证书 c55019af… 不变，可覆盖安装
-- dex 内确认：showCustomColorDialog / parseHexColor / applySettingsBallTheme /
-  primaryForDark 均在包；中文文案「自定义颜色」「预设里没有想要的？自己调 RGB 或填色号」
-  「拖滑杆调 RGB」均在字符串池
-- 逻辑核对：色号解析接受 "#1E9BD7" / "1e9bd7"，非 6 位返回 -1 保持原值；
-  滑杆→色号、色号→滑杆两个方向都用 syncing 标记拦截回环
+- aapt2 badging：versionCode 229 / versionName 2.1.7
+- apksigner：v2 + v3 通过，证书 c55019af… 不变，可覆盖安装
+- dex 内确认：「长按设置球打开 / 内容过滤 / 多账号 / 笔记工具 / settings_ball_long_press_v1」在；
+  theme_mode_v1 为 0 处
+- 设置页顺序：多账号（最上）→ 关于应用 → 浏览设置 5 行
+  （外观与主题 / 触感反馈 / 笔记工具 / 护眼模式 / 阅读增强）→ 内容过滤 1 行 → 使用与支持
+- 悬浮球设置：三个开关 + 「长按设置球打开」（多账号 / 笔记工具，默认笔记工具）
+- 编译：assembleCoexistRelease 通过，无新增 error（仅原有的 deprecation / unchecked 提示）

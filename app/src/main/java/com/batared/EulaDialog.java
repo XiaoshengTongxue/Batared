@@ -1,4 +1,4 @@
-            package com.codex.xhsweb;
+            package com.batared;
 
             import android.app.Activity;
             import android.app.Dialog;
@@ -65,7 +65,7 @@
 /* 83 */            button.setAllCaps(false);
 /* 84 */            button.setBackground(rounded(i2, dp(activity, 23)));
 /* 85 */            button.setStateListAnimator(null);
-/* 86 */            button.setOnClickListener(new View.OnClickListener() { // from class: com.codex.xhsweb.EulaDialog.1
+/* 86 */            button.setOnClickListener(new View.OnClickListener() { // from class: com.batared.EulaDialog.1
                         @Override // android.view.View.OnClickListener
 /* 88 */                public void onClick(View view) {
 /* 89 */                    dialog.dismiss();
