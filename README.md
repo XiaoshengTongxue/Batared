@@ -1,6 +1,8 @@
 # Batared
 
-让浏览回归纯粹 —— 一个用 Android WebView 封装小红书网页的轻量客户端外壳。
+让浏览回归纯粹 —— 小红书 Android 客户端。1.x – 2.x 是用 Android WebView 封装网页的轻量外壳；**3.0 起界面改为原生重写**（原生设置、工具箱、导航与动画），网页内容层继续由 WebView 承载。
+
+> 根目录源码为 1.x–2.x 外壳时代的 2.1.9 基线；原生重写后的版本（3.0.0 – 3.0.33）以源码包 + 安装包归档在 [`versions/`](versions/)，最新版为 [`3.0.33`](versions/3.0.33/)。
 
 纯 Java 实现，**零第三方依赖**（无 Compose / Kotlin / OkHttp / Coil / Media3），整个 app 模块只有一个 `app/build.gradle` 和十七个 Java 文件。
 
