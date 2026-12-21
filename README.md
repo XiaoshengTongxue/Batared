@@ -4,6 +4,8 @@
 
 > 根目录源码为 1.x–2.x 外壳时代的 2.1.9 基线；原生重写后的版本（3.0.0 – 3.0.39）以源码包 + 安装包归档在 [`versions/`](versions/)，最新版为 [`3.0.39`](versions/3.0.39/)。
 
+在线主页（GitHub Pages）：**https://xiaoshengtongxue.github.io/Batared/** —— 特色功能、实机图册、版本更新与直接下载，站点源文件在 `gh-pages` 分支。
+
 纯 Java 实现，**零第三方依赖**（无 Compose / Kotlin / OkHttp / Coil / Media3），整个 app 模块只有一个 `app/build.gradle` 和十七个 Java 文件。
 
 > Batared 是第三方网页封装应用，与小红书官方无关。应用本身不提供内容、账号或交易服务，也不绕过官方的登录、付费、权限与地区限制。
@@ -88,6 +90,7 @@ app/src/main/
 
 - `versions/<版本号>/`：各关键版本的源码快照与安装包（下文版本归档表）
 - `extras/Batared-feedback-source.zip`：独立的用户反馈社区 Web 源码（前端 + Worker + D1）
+- `extras/Batared-website-feature-edition-source.zip`：在线主页的站点源码（已发布到 `gh-pages`）
 - `docs/`：早期版本的说明归档（当前仅 1.6.6 基线说明）
 
 ## 版本归档
