@@ -3,3 +3,6 @@
 *.webp binary
 *.jar binary
 *.jks binary
+*.zip binary
+*.apk binary
+*.so binary
