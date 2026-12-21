@@ -1,34 +1,22 @@
-# Batared 1.6.6 说明
+# NOTICE
 
-## 基线
+Batared —— 第三方小红书 Android 客户端
+Copyright 2026 小圣同学（GitHub: [XiaoshengTongxue](https://github.com/XiaoshengTongxue)）
 
-应用代码以 Batared 1.7.19 (117) 源码为唯一功能基线。
+本仓库以 Apache License 2.0 授权发布，协议全文见 [LICENSE](LICENSE)。
 
-## 本版变化
+## 分发时的义务
 
-- 删除 Lite 模式及全部原生数据层。
-- 删除 Compose、Kotlin、Coil、OkHttp 和 Media3 等新增依赖。
-- 仅保留纯 Java Android WebView 实现。
-- 保留网页自带顶栏，将顶栏高度由 50px 缩短为 42px。
-- 顶栏和状态栏改用与笔记背景一致的 canvas 主题色。
-- 直接覆盖 `header.mask-paper` 的背景色、背景图和毛玻璃效果。
-- 页面注入后通过内联 important 样式锁定顶栏主题色。
-- 默认浅色背景改为纯白。
-- 恢复网页原 Logo，底栏改为直角。
-- 对网页主要背景容器强制写入 `#FFFFFF`，防止 `#FAFAFA` 回流。
-- 修复站内弹窗被关闭但未交回主 WebView，导致作者主页无法打开的问题。
-- 为所有站内用户主页链接增加点击捕获兜底。
-- 修复网页深色状态变化后背景仍停留在白色的问题。
-- 移除消息页顶部重复预留空间。
-- 删除消息列表空标题栏并压缩列表顶部间距。
-- 底栏“发布”入口改为“点点”，进入小红书 AI 对话页面。
-- 进入笔记详情页时强制隐藏底栏。
-- 笔记页隐藏底栏时跳过动画，直接移除底栏。
-- 保留 Batared 自有轻量 UI 主题与胶囊底栏。
-- 包名保持 `com.batared`，继续使用 Batared 长期签名。
+- 保留本文件与 `LICENSE`，随二进制品一并提供。
+- 若修改了源码，需在修改过的文件中保留显著提示，说明你改过哪些文件。
+- 不得使用「Batared」名称与图标作为你自己产品的标识（商标不在授权范围内）。
 
-## UI 设计参考
+## 第三方组件
 
-2026-11-27 对用户提供的 `base(1).apk` 进行了只读静态分析，
-只借鉴网页壳层的布局与层级思路。没有复制其代码、图标、品牌、
-文案或完整页面结构。
+- 应用本体为自研代码，不引入第三方开源库（无 Compose / Kotlin / OkHttp / Coil / Media3 等运行时依赖）。
+- 运行时有 WebView 承载的小红书网页内容，其内容、商标与品牌归原权利人所有，本项目与小红书官方无任何关联，也不对其内容主张任何权利。
+- Android 平台 API、Gradle 与各版本源码包中出现的构建工具，遵循各自的许可协议。
+
+## 版本与变更记录
+
+各版本变更见 [README-Batared.md](README-Batared.md)、[VERSION.txt](VERSION.txt)，历史版本包见 [`versions/`](versions/)。早期说明文件归档在 [`docs/`](docs/)。

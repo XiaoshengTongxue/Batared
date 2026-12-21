@@ -84,21 +84,24 @@ app/src/main/
 └── res/                            图标、主题色、EULA 文案、网络安全配置
 ```
 
-仓库根目录另有两部分内容：
+仓库根目录另有三部分内容：
 
 - `versions/<版本号>/`：各关键版本的源码快照与安装包（下文版本归档表）
 - `extras/Batared-feedback-source.zip`：独立的用户反馈社区 Web 源码（前端 + Worker + D1）
+- `docs/`：早期版本的说明归档（当前仅 1.6.6 基线说明）
 
 ## 版本归档
 
-根目录是可编译的 **2.1.9（versionCode 231）** 基线源码，其后每个发展阶段的关键版本以「源码快照 + 安装包」存放在 [`versions/`](versions/)，共 27 个包 / 27.4 MB。逐版变更见 [README-Batared.md](README-Batared.md) 与 [VERSION.txt](VERSION.txt)。
+根目录是可编译的 **2.1.9（versionCode 231）** 基线源码，其后每个发展阶段的关键版本以「源码快照 + 安装包」存放在 [`versions/`](versions/)，共 31 个包 / 30.3 MB。逐版变更见 [README-Batared.md](README-Batared.md) 与 [VERSION.txt](VERSION.txt)。
 
 | 版本 | Build | 源码 | 安装包 | 说明 |
 | --- | --- | --- | --- | --- |
 | [1.6.4](versions/1.6.4/) | — | — | ✅ | 最早留存的版本 |
 | [1.8.1](versions/1.8.1/) | — | — | ✅ | 1.x 最终版 |
 | [2.0](versions/2.0/) | 200 | ✅ | ✅ | 2.0 系列起点，含 base134 变体 |
+| [2.0.10](versions/2.0.10/) | 211 | ✅ | ✅ | 仓库开源初始提交对应的版本 |
 | [2.0.20](versions/2.0.20/) | 221 | ✅ | ✅ | 2.0 系列最终版 |
+| [2.1.9](versions/2.1.9/) | 231 | ✅ | ✅ | 与根目录源码同版；首个带 Release 的公开发布 |
 | [2.1.10](versions/2.1.10/) | 235 | ✅ | ✅ | 2.1 系列最终版 |
 | [2.2.9](versions/2.2.9/) | 242 | ✅ | ✅ | 2.2 系列最终版，修复个人主页笔记链接 300017 |
 | [2.3.2](versions/2.3.2/) | 245 | ✅ | ✅ | 公开推广版，含 startup-immersive 变体 |
