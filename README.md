@@ -95,7 +95,7 @@ app/src/main/
 
 ## 版本归档
 
-根目录是可编译的 **2.1.9（versionCode 231）** 基线源码，其后每个发展阶段的关键版本以「源码快照 + 安装包」存放在 [`versions/`](versions/)，共 26 个版本 / 57 个文件 / 约 69 MB。逐版变更见 [README-Batared.md](README-Batared.md) 与 [VERSION.txt](VERSION.txt)。
+根目录是可编译的 **2.1.9（versionCode 231）** 基线源码，其后每个发展阶段的关键版本以「源码快照 + 安装包」存放在 [`versions/`](versions/)，共 27 个版本 / 57 个文件 / 约 69 MB。逐版变更见 [README-Batared.md](README-Batared.md) 与 [VERSION.txt](VERSION.txt)。
 
 | 版本 | Build | 源码 | 安装包 | 说明 |
 | --- | --- | --- | --- | --- |
