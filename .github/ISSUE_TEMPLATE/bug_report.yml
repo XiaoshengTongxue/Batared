@@ -1,0 +1,60 @@
+name: Bug 反馈
+description: 报告使用中遇到的问题（崩溃、显示异常、功能失效等）
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请尽量填写以下信息，方便定位问题。贴日志前请自行检查，不要包含账号、Cookie 或其他隐私内容。
+  - type: input
+    id: version
+    attributes:
+      label: 应用版本
+      description: 设置 → 关于应用 里显示，例如 3.0.58 (308)
+      placeholder: "3.0.58 (308)"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 设备与系统
+      description: 机型、Android 版本、WebView 版本（如不确定可只填前两项）
+      placeholder: "Xiaomi 15 / Android 15 / WebView 131"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开…
+        2. 点击…
+        3. 出现…
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果与实际现象
+    validations:
+      required: true
+  - type: input
+    id: entry
+    attributes:
+      label: 入口
+      description: 问题出现在哪个页面或入口（如首页 / 搜索 / 笔记工具 / 设置 → 浏览设置）
+  - type: textarea
+    id: attachments
+    attributes:
+      label: 截图或日志
+      description: 可直接拖入截图；日志可从「设置 → 运行日志」导出后粘贴
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 我已搜索过现有 Issue，没有重复报告
+          required: true
+        - label: 我已了解本项目不绕过官方登录、付费或地区限制
+          required: true

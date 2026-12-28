@@ -1,0 +1,10 @@
+{
+  "name": "batared-js-protection",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "javascript-obfuscator": "5.12.1",
+    "typescript": "5.8.3",
+    "acorn": "8.15.0"
+  }
+}

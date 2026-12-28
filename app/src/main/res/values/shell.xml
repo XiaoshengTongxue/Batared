@@ -1,0 +1,6 @@
+<resources>
+    <style name="ShellPanelMotion">
+        <item name="android:windowEnterAnimation">@anim/shell_rise</item>
+        <item name="android:windowExitAnimation">@anim/shell_fall</item>
+    </style>
+</resources>

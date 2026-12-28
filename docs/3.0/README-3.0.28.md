@@ -1,0 +1,3 @@
+# Batared 3.0.28 (278)
+By user request, clicking Reply on an existing comment now opens the application-internal official note and the corresponding official reply composer, if the selected comment is still present. The user types and manually sends there, then uses 完成 to return. If the target is no longer available, original note remains open for manual selection. No automatic reply posting. Top-level native comments, feed refresh, follow/fan pagination, player, and other UI are unchanged. Historical reply transaction code remains unused for row replies.
+JS adapter is already generated and packed into p.bin; do not reapply earlier historical patch scripts.

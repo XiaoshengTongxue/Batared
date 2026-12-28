@@ -1,0 +1,1 @@
+Android Gradle release build: PASS. APK signature v2 and zipalign: PASS. Adapter, chat, discovery, filters, inline navigation, player, profile and refinements suites passed. Extended relation pagination regression was running at packaging time. No connected Android device or real account was available.

@@ -1,0 +1,23 @@
+const {JSDOM}=require('jsdom'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const js=fs.readFileSync(path.join(__dirname,'official-data.source.js'),'utf8');
+const w=new JSDOM('<div id="noteContainer"><div class="comments-container"><div class="comment-item" data-comment-id="one"><span class="author">Test</span><span class="content">Original</span><button class="reply">回复</button></div><div class="comment-item" data-comment-id="two"><span class="author">Other</span><span class="content">Other</span><button class="reply">回复</button></div></div><div class="engage-bar"><textarea></textarea><button>发送</button></div></div>',{url:'https://www.xiaohongshu.com/explore/n',runScripts:'outside-only'}).window;
+w.HTMLElement.prototype.getClientRects=function(){return [{}]};w.HTMLElement.prototype.scrollIntoView=()=>{};w.eval(js);
+const d=w.document,api=w.__brData,c=api.get('note',true).note.comments[0],arg=JSON.stringify({...c,url:w.location.href});
+let correct=0,wrong=0,sends=0;
+d.querySelector('.engage-bar button').onclick=()=>sends++;
+// Redraw the target, invalidating its ephemeral ref.
+const row=d.querySelector('[data-comment-id=one]');row.outerHTML=row.outerHTML;api.get('note',true);
+d.querySelector('[data-comment-id=one] .reply').onclick=()=>correct++;
+d.querySelector('[data-comment-id=two] .reply').onclick=()=>wrong++;
+api.official=true;
+assert(api.act('replyTo',arg));assert.equal(correct,1);assert.equal(wrong,0);assert.equal(sends,0);assert.equal(d.querySelector('textarea').value,'');
+d.querySelector('[data-comment-id=one] .content').textContent='Changed';
+assert(!api.act('replyTo',arg));assert.equal(correct,1);assert.equal(wrong,0);assert.equal(sends,0);
+w.close();
+const reader=fs.readFileSync(path.join(__dirname,'../app/src/main/java/com/codex/xhsweb/NativeReader.java'),'utf8');
+assert.match(reader,/if\(op.equals\("replyTo"\)\)\{openOfficialReply\(c\);return;\}/);
+const flow=reader.split('private void openOfficialReply')[1].split('private void commentAction')[0];
+assert.match(flow,/app.present\("官方原文",false\)/);
+assert.match(flow,/app.source.action\("replyTo"/);
+assert.doesNotMatch(flow,/commentReply|submitComment|reloadOfficial|commentEditor/);
+console.log('PASS official reply handoff opens the exact selected row, tolerates redraw, never auto-submits, rejects changed row');

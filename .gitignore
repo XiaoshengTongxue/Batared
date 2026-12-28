@@ -20,3 +20,8 @@ keystore.properties
 Thumbs.db
 *.apk
 !versions/**/*.apk
+
+# 工具脚本依赖与 IDE 缓存
+tools/node_modules/
+.kotlin/
+

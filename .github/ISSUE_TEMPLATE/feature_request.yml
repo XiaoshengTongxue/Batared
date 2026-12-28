@@ -1,0 +1,29 @@
+name: 功能建议
+description: 提出新功能或体验优化建议
+title: "[建议] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决什么问题
+      description: 描述目前使用中不方便的地方，而不是直接给出实现方案
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议的做法
+      description: 期望的交互或效果，如有参考截图可附上
+  - type: input
+    id: version
+    attributes:
+      label: 当前使用的版本
+      placeholder: "3.0.58 (308)"
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: 边界确认
+      options:
+        - label: 该建议不涉及绕过登录、付费、去水印或自动化爬取
+          required: true

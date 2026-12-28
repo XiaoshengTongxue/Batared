@@ -1,0 +1,17 @@
+// Tests the exact shipping page error method and message catalogue, offline, without any account.
+const fs=require('node:fs'), path=require('node:path'), os=require('node:os'), cp=require('node:child_process'),assert=require('node:assert/strict');
+const root=path.join(__dirname,'..'), pkg=path.join(root,'app/src/main/java/com/codex/xhsweb');
+const src=fs.readFileSync(path.join(pkg,'NativeApp.java'),'utf8');
+let start=src.indexOf('void sourceProblem('),end=src.indexOf('\n        void unavailable()',start);
+assert(start>0&&end>start);
+let method=src.slice(start,end).replace('NativeApp.this::reload','this::reload');
+const h='package com.codex.xhsweb;\nclass LoadHarness {class BrandLoading{};Object hint;boolean closed,official,background,complete,blocked,refreshing,replace,content,applyingFilters;LoadHarness current=this;int pulls,gates,kept,more,problems,shown;String title="",detail="";class Handler{void removeCallbacks(Object r){}};Handler main=new Handler();Object timeout,emptyInbox;class Reader{void problem(String text,boolean log){problems++;}};Reader reader;void gate(boolean b){gates++;}void finishMore(){more++;}void pullFailed(String s){kept++;}boolean hasContent(){return content;}void finishPull(String s){pulls++;}void status(String t,String s,String l,Runnable r){title=t;detail=s;shown++;}void reload(){}\n'+method+'\nstatic void ok(boolean b){if(!b)throw new AssertionError();} static LoadHarness go(String kind,int code){LoadHarness h=new LoadHarness();h.sourceProblem(kind,code);ok(h.shown==1&&h.more==1&&h.pulls==1);return h;}public static void main(String[] a){ok(go("network",-2).title.contains("连接"));ok(go("tls",-11).title.contains("安全"));ok(go("http",401).detail.contains("登录"));ok(go("http",403).title.contains("未允许"));ok(go("http",429).title.contains("频繁"));ok(go("http",503).detail.contains("503"));ok(go("http",404).detail.contains("404"));ok(go("compat",1001).detail.contains("WebView"));ok(go("render",0).title.contains("中断"));ok(go("empty",0).detail.contains("不一定"));ok(go("",0).detail.contains("不一定"));LoadHarness h=new LoadHarness();h.refreshing=true;h.content=true;h.sourceProblem("network",-2);ok(h.kept==1&&h.shown==0);h=new LoadHarness();h.blocked=true;h.sourceProblem("empty",0);ok(h.gates==1&&h.shown==0);h=new LoadHarness();h.official=true;h.sourceProblem("empty",0);ok(h.shown==0);h=new LoadHarness();h.current=null;h.sourceProblem("empty",0);ok(h.shown==0);h=new LoadHarness();h.reader=h.new Reader();h.sourceProblem("http",503);ok(h.problems==1&&h.shown==0);h.complete=true;h.sourceProblem("http",503);ok(h.problems==1);System.out.println("17 native failure and preservation cases passed");}}';
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'batared-load287-'));
+try{fs.writeFileSync(path.join(dir,'LoadHarness.java'),h);const j=process.env.JAVA_HOME||'D:/dev-tools/jdk-17.0.2';const ext=process.platform==='win32'?'.exe':'';
+  cp.execFileSync(path.join(j,'bin','javac'+ext),['-d',dir,'-encoding','UTF-8',path.join(pkg,'SourceIssue.java'),path.join(dir,'LoadHarness.java')],{stdio:'inherit'});
+  cp.execFileSync(path.join(j,'bin','java'+ext),['-cp',dir,'com.codex.xhsweb.LoadHarness'],{stdio:'inherit'});
+}finally{fs.rmSync(dir,{recursive:true,force:true});}
+assert(src.includes('data.has("loadError")')&&src.includes('d.has("loadError")'));
+assert(src.includes('chatCover==shield)chatIssue(shield);},15500)'));
+assert(src.includes('if(blocked){if(hint==null)gate(false);return;}'));
+console.log('Unknown/blank home, pending account lookup and IM deadline linked to existing native retry/official entry.');
