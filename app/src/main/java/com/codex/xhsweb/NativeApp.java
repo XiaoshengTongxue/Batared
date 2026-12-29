@@ -944,9 +944,12 @@ final class NativeApp extends NativeUi {
             main.postDelayed(()->watchLogin(bar,ticket),1100);
         }
     }
-    // Site login state probe: __INITIAL_STATE__ when the page renders logged in, or the
-    // sidebar avatar link / session cookies after an SPA QR login (state object stays stale).
-    private static final String LOGGED_PROBE="(function(){try{var s=window.__INITIAL_STATE__||{};var u=(s.user&&s.user.userInfo)||{};if(u.guest===false||u.userId||u.user_id||u.nickname)return true;if(document.querySelector('.side-bar a[href*=\"/user/profile/\"],.sidebar a[href*=\"/user/profile/\"],.side-bar-component a[href*=\"/user/profile/\"]'))return true;return /(?:^|;\\s*)(?:web_session|web_session_id|access-token-creator|x-user-id)=/.test(document.cookie);}catch(e){return false}})()";
+    // Site login state probe. Require an explicit non-guest user with an id from
+    // __INITIAL_STATE__, or, after an SPA QR login where that state object stays stale,
+    // a sidebar link to a concrete profile / creator cookies that only exist logged in.
+    // A bare web_session cookie must not count: the site sets one for guests too, so
+    // treating it as logged in closed the login page before the user ever signed in (#8).
+    private static final String LOGGED_PROBE="(function(){try{var s=window.__INITIAL_STATE__||{};var u=(s.user&&s.user.userInfo)||{};if(u.guest===false&&(u.userId||u.user_id))return true;var a=document.querySelector('.side-bar a[href*=\"/user/profile/\"],.sidebar a[href*=\"/user/profile/\"],.side-bar-component a[href*=\"/user/profile/\"]');if(a&&/\\/user\\/profile\\/[^/?#]+/.test(a.getAttribute('href')||''))return true;return /(?:^|;\\s*)(?:access-token-creator|x-user-id)=[^;\\s]/.test(document.cookie);}catch(e){return false}})()";
     private void watchLogin(View bar,int ticket){
         if(closed||!official||!signingIn||webBar!=bar||ticket!=loginTicket)return;
         OfficialSource src=source;
